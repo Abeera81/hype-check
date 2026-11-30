@@ -362,3 +362,33 @@ describe("extractClaims prompt rules", () => {
     for (const id of ids) expect(system).toContain(`[${id}] `);
   });
 });
+
+describe("extractClaims with a real Gemini response", () => {
+  it("turns the recorded live response into model claims plus the lexicon pick", async () => {
+    const recorded = readFileSync(
+      path.join(__dirname, "fixtures", "gemini", "claims-coffee-response.json"),
+      "utf8",
+    );
+    const input = await load();
+    const { client } = scriptedClient([recorded]);
+    const result = await extractClaims(input, deps(client));
+
+    expect(result.droppedQuotes).toBe(0);
+    expect(result.droppedIndices).toBe(0);
+    expect(modelClaims(result)).toHaveLength(7);
+    const texts = result.claims.map((claim) => claim.articleSentence.text);
+    expect(texts).toContain(headline);
+    expect(texts.some((text) => /protects you from an early death/.test(text))).toBe(true);
+    const advice = modelClaims(result).filter((claim) => claim.isAdvice);
+    expect(advice.map((claim) => claim.articleSentence.text)).toEqual([
+      "Doctors should tell patients to drink two to three cups of tea a day alongside their morning coffee.",
+      "If you want to live longer, switch your breakfast to a cup of coffee and a pot of tea today.",
+    ]);
+    const lexicon = lexiconClaims(result);
+    expect(lexicon).toHaveLength(1);
+    expect(lexicon[0].articleSentence.text).toBe(GOOD_FOR_HEART);
+    expect(texts).not.toContain(
+      "Scientists have argued for decades about whether either one is good for the body.",
+    );
+  });
+});

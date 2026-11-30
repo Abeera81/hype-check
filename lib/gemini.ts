@@ -10,11 +10,19 @@ export const MODEL_SETTINGS: Record<ModelTier, { thinkingLevel: ThinkingEffort; 
   lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000 },
 };
 
-export type StageName = "profileStudy" | "extractClaims";
+export type StageName =
+  | "profileStudy"
+  | "extractClaims"
+  | "pairEvidence"
+  | "rateStrength"
+  | "zeroShotLabel";
 
 export const STAGE_TIERS: Record<StageName, ModelTier> = {
   profileStudy: "lite",
   extractClaims: "lite",
+  pairEvidence: "lite",
+  rateStrength: "lite",
+  zeroShotLabel: "lite",
 };
 
 export const STAGE_DEADLINE_MS = 75000;
@@ -74,6 +82,7 @@ export type GenerateDeps = {
   sleep?: (ms: number) => Promise<void>;
   limiter?: Limiter;
   fallback?: boolean;
+  model?: string;
   requestTimeoutMs?: number;
   stageDeadlineMs?: number;
   thinkingLevel?: ThinkingEffort;
@@ -323,7 +332,7 @@ export async function generateJson<Schema extends z.ZodType>(
 ): Promise<GenerateJsonResult<Schema>> {
   const deps = options.deps ?? {};
   const env = deps.env ?? process.env;
-  const chain = resolveModelChain(options.model, env, deps.fallback ?? true);
+  const chain = deps.model ? [deps.model] : resolveModelChain(options.model, env, deps.fallback ?? true);
   const stage = options.stage ?? options.model;
   const stageDeadlineMs = deps.stageDeadlineMs ?? STAGE_DEADLINE_MS;
   const runtime: Runtime = {

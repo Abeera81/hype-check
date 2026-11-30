@@ -16,7 +16,8 @@
 - Lint/format: `npm run lint`
 - Build: `npm run build`
 - Browser check: `npm run test:e2e`
-- Eval (real API, quota): `npm run eval -- --limit 50`
+- Eval (real API, quota): `npm run eval -- --split train --limit 50 --stratified --max-requests 12`
+- Eval results table: `npm run eval:results`
 
 ## What To Test
 

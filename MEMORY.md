@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 2 complete (348 offline tests, full live smoke passed on 2026-11-30)
-- Current phase: 2 of 7 done; next is Phase 3 — Strength comparison + eval harness (F5, F8), TechDesign §10
-- Next step: propose the Phase 3 plan (pairEvidence, rateStrength, compare, eval scripts), wait for approval
-- Blocked by: none
+- Current task: Phase 3 built and run on the train split (no tuning yet); test split not run
+- Current phase: 3 of 7 done except the one-time test-split run, which needs the owner's approval; next is Phase 4 — distortion flags, calibrated headline, results UI (F6, F7)
+- Next step: owner reviews train results and the pairing findings below; decide on pairing fixes, the test-split run, and the Phase 4 plan
+- Blocked by: none. Live budget for Phase 3 was 26 requests; 23 used (3 coffee smoke, 20 train eval), 3 left
 
 ## Decisions
 
@@ -55,6 +55,15 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - profileStudy: the model returns sentence numbers for design, population, sampleSize and limitations; code keeps a field only if a cited number was shown, and keeps sampleSize only if the number appears in a cited sentence (thousands separators handled; "1.2 million" and "5%" never match). The real response is saved as `tests/fixtures/gemini/profile-coffee-response.json` with a regression test.
 - Live test (`tests/live/phase2.live.test.ts`, skipped unless `RUN_LIVE=1`): `LIVE_MAX_REQUESTS` is a hard cap (retries included), `LIVE_STAGES` picks profile and/or claims, `LIVE_CLAIMS_MODEL=lite|fallback` pins claims through the GEMINI_MODEL_MAIN override (this no longer matches the lite-tier stage config, so update it before reuse), `LIVE_OUTPUT_FILE` saves the recorder report. Run it with `node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/phase2.live.test.ts`.
 
+## Phase 3 Notes
+
+- Train results 2026-11-30 (gemini-3.5-flash-lite, 100 rows, minimal thinking, fallback off, no prompt tuning yet): majority 61.0% accuracy / 0.253 macro-F1; zero-shot direct label 57.0% / 0.374; Hype Check (rate both sentences, compare in code) 64.0% / 0.605. Strength rating macro-F1 0.673 (press release) and 0.574 (abstract). Full tables in `eval/RESULTS.md` (aggregates only; per-row JSONL in `eval/runs/` is gitignored). Prompts used: `lib/prompts/rateStrength.ts` rubric (4 levels, 2 invented examples each) and `lib/prompts/zeroShotLabel.ts`, exactly as committed in the Phase 3 commit. Test split has NOT been run; it is run once per final configuration after the owner approves.
+- Hype Check weakness on train: it over-predicts exaggerates/downplays on pairs whose gold label is matches (matches recall 0.62) because per-sentence rating noise of one level flips the code decision; abstract strength is rated less well (59%) than press strength (70%), and gold 1 (correlation) is often rated 0 or 3.
+- Pipeline stages added: `pairEvidence` (BM25 with a 31-group health synonym map for query expansion only, section weights abstract/results/conclusion 1.0, discussion 0.6, rest 0.3, top 5 candidates, one batched lite call, answers must be one of that claim's own candidates), `rateStrength` (batches of 20, article and paper sentences always in separate calls so ratings never see their pair, one re-ask for missing ids, then null), `compareStrength`/`buildClaimResult` (pure code; highlight words from word lists in `lib/text.ts`).
+- Coffee smoke findings (3 requests, ~1 s each): only 2 of 8 claims got a paired paper sentence. Offline check showed the abstract conclusion ("...inversely associated with all-cause and cause-specific mortality") never reaches any claim's top 5, while background sentences ("Previous studies suggested...") do, and the headline was paired with that background sentence. Candidate fixes (not done, need approval and a live re-check): always add the last abstract sentence and the first conclusion sentences as extra candidates; demote background wording ("previous studies", "remains unclear", "aimed to"); tell the pairing prompt to ignore sentences about earlier studies. Rating on the smoke looked right except advice and "good for everyone's heart" rated 2 (arguably 3).
+- Eval harness: `npm run eval:fetch` (downloads train 100 / test 563 into gitignored `eval/data/`), `npm run eval -- --split train --limit N --stratified --model lite|fallback --systems majority,zeroshot,hype --max-requests N --delay-ms N --resume`, `npm run eval:results` (writes `eval/RESULTS.md`). Scripts run through `tsx` (dev dependency, approved) with `--env-file-if-exists=.env.local`. A run refuses to overwrite an existing run file unless `--resume` is given. The model is pinned with `deps.model` plus `fallback: false`; a pinned model uses its own tier's thinking level and timeout. Budget for a full train run (100 rows): zero-shot 10 requests, Hype Check 10, total 20; test (563 rows): about 57 + 57 = 114.
+- Lexicon framing guard: questions and sentences with whether, argued, debate, unclear, uncertain, disputed, "may or may not" or narrow "ask/wonder/see/know/say/tell/determine/decide ... if" no longer match the hype lexicon; "If you want to live longer, switch..." still matches.
+
 ## Known Issues
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
@@ -67,7 +76,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - [x] Phase 1 — Ingestion (F1, F2) (typecheck, unit tests, lint, build green 2026-11-30)
 - [x] Phase 1.1 — Resilient paper lookup (typecheck, 160 unit tests, lint, build green; live test passed in 6.1 s on its last run, 2026-11-30)
 - [x] Phase 2 — Study profile, claims, quote verifier (F3, F4) (typecheck, 348 unit tests, lint, build green; full live smoke passed 2026-11-30)
-- [ ] Phase 3 — Strength comparison + eval harness (F5, F8)
+- [x] Phase 3 — Strength comparison + eval harness (F5, F8) (typecheck, tests, lint, build green; train-split eval and coffee smoke run 2026-11-30; test split pending approval)
 - [ ] Phase 4 — Distortion flags, calibrated headline, results UI (F6, F7)
 - [ ] Phase 5 — Demo fixtures, polish, deploy, security pass (F9)
 - [ ] Phase 6 — Full eval, README, screenshots, video

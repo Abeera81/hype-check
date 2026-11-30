@@ -1,0 +1,39 @@
+{
+  "claims": [
+    {
+      "id": 0,
+      "isAdvice": false,
+      "mentionsHumans": true
+    },
+    {
+      "id": 1,
+      "isAdvice": false,
+      "mentionsHumans": true
+    },
+    {
+      "id": 2,
+      "isAdvice": false,
+      "mentionsHumans": true
+    },
+    {
+      "id": 8,
+      "isAdvice": false,
+      "mentionsHumans": true
+    },
+    {
+      "id": 9,
+      "isAdvice": false,
+      "mentionsHumans": false
+    },
+    {
+      "id": 15,
+      "isAdvice": true,
+      "mentionsHumans": true
+    },
+    {
+      "id": 16,
+      "isAdvice": true,
+      "mentionsHumans": true
+    }
+  ]
+}

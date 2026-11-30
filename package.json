@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test:e2e": "playwright test",
-    "eval:fetch": "node scripts/fetch-benchmark.mjs",
-    "eval": "node scripts/run-eval.mjs"
+    "eval:fetch": "tsx scripts/fetch-benchmark.ts",
+    "eval": "tsx --env-file-if-exists=.env.local scripts/run-eval.ts",
+    "eval:results": "tsx scripts/make-results.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -32,6 +33,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

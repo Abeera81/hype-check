@@ -4,7 +4,7 @@ export { profileStudy } from "./profileStudy";
 export { extractClaims } from "./extractClaims";
 export { pairEvidence } from "./pairEvidence";
 export { rateStrength } from "./rateStrength";
-export { compare } from "./compare";
+export { compareStrength, buildClaimResult } from "./compare";
 export { detectDistortions } from "./detectDistortions";
 export { calibrate } from "./calibrate";
 export { verifyQuotes } from "./verifyQuotes";

@@ -16,6 +16,7 @@ Last verified: 2026-11
 | Paper data | Europe PMC REST API (no key) | Search by DOI/PMID; fullTextXML for open-access PMC articles |
 | XML | fast-xml-parser | JATS → sections |
 | Tests | Vitest, Playwright | Unit + one browser smoke test |
+| Scripts | tsx (dev dependency) | Runs `scripts/*.ts` (benchmark fetch, eval runner, results) with the `@/` import alias; node flag `--env-file-if-exists=.env.local` loads the key |
 | Deployment | Vercel Hobby | Preview deploys from branches; production only with approval |
 
 ## Environment variables
@@ -37,7 +38,7 @@ A committed `.env.example` lists these names with empty values.
 - Lint/format: `npm run lint`
 - Build: `npm run build`
 - Browser check: `npm run test:e2e`
-- Benchmark: `npm run eval:fetch` then `npm run eval -- --limit 50`
+- Benchmark: `npm run eval:fetch` then `npm run eval -- --limit 50`; `npm run eval:results` writes `eval/RESULTS.md` from `eval/runs/*.jsonl`
 
 ## AI Runtime
 

@@ -223,7 +223,13 @@ describe("stage deadline", () => {
 
 describe("stage tiers and per-model settings", () => {
   it("configures the stage tiers in one place", () => {
-    expect(STAGE_TIERS).toEqual({ profileStudy: "lite", extractClaims: "lite" });
+    expect(STAGE_TIERS).toEqual({
+      profileStudy: "lite",
+      extractClaims: "lite",
+      pairEvidence: "lite",
+      rateStrength: "lite",
+      zeroShotLabel: "lite",
+    });
   });
 
   it("classifies a model by its own tier", () => {
@@ -320,5 +326,42 @@ describe("stage tiers and per-model settings", () => {
     expect(requests[0].signal?.aborted).toBe(true);
     await vi.advanceTimersByTimeAsync(300000);
     await settled;
+  });
+});
+
+describe("pinning an exact model id", () => {
+  it("uses only that model and never falls back, with its own tier settings", async () => {
+    const { client, requests } = scriptedClient([httpError(503)]);
+    const error = await generateJson({
+      ...base,
+      model: "lite",
+      deps: { client, env: ENV, model: "model-fallback", sleep: async () => undefined },
+    }).catch((caught: unknown) => caught);
+    expect((error as GeminiError).code).toBe("ai_unavailable");
+    expect(new Set(requests.map((request) => request.model))).toEqual(new Set(["model-fallback"]));
+    expect(new Set(requests.map((request) => request.thinkingLevel))).toEqual(new Set(["low"]));
+    expect(requests).toHaveLength(4);
+  });
+
+  it("pins the lite model with minimal thinking and reports it as the answering model", async () => {
+    const { client, requests } = scriptedClient([valid]);
+    const answer = await generateJson({
+      ...base,
+      model: "main",
+      deps: { client, env: ENV, model: "model-lite" },
+    });
+    expect(answer.modelId).toBe("model-lite");
+    expect(answer.fallbackUsed).toBe(false);
+    expect(requests[0].thinkingLevel).toBe("minimal");
+  });
+
+  it("does not need the tier's own model variable to be set", async () => {
+    const { client } = scriptedClient([valid]);
+    const answer = await generateJson({
+      ...base,
+      model: "main",
+      deps: { client, env: { GEMINI_API_KEY: "x" }, model: "exact-model-id" },
+    });
+    expect(answer.modelId).toBe("exact-model-id");
   });
 });
