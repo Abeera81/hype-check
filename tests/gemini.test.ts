@@ -112,7 +112,7 @@ describe("generateJson retries and errors", () => {
       generateJson({
         ...base,
         model: "main",
-        deps: deps(client, async (ms) => void sleeps.push(ms)),
+        deps: { ...deps(client, async (ms) => void sleeps.push(ms)), fallback: false },
       }),
     );
     expect(error.code).toBe("quota_exhausted");
@@ -130,7 +130,7 @@ describe("generateJson retries and errors", () => {
       deps: deps(client, async (ms) => void sleeps.push(ms)),
     });
     expect(result.data).toEqual(valid);
-    expect(sleeps).toEqual([1000, 2000]);
+    expect(sleeps).toEqual([1000, 1000]);
     expect(generate).toHaveBeenCalledTimes(3);
   });
 
@@ -213,11 +213,13 @@ describe("real client wiring", () => {
     generateContent.mockResolvedValue({ text: '{"ok":true}' });
     const client = createGeminiClient(TEST_ENV);
     const jsonSchema = toJsonSchema(schema);
+    const controller = new AbortController();
     const text = await client.generate({
       model: "test-lite-model",
       system: "sys",
       user: "usr",
       jsonSchema,
+      signal: controller.signal,
     });
     expect(text).toBe('{"ok":true}');
     expect(generateContent).toHaveBeenCalledWith({
@@ -228,6 +230,7 @@ describe("real client wiring", () => {
         temperature: 0,
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
+        abortSignal: controller.signal,
       },
     });
   });

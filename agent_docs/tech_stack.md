@@ -23,6 +23,7 @@ Last verified: 2026-11
 - `GEMINI_API_KEY` — server only, in `.env.local` and Vercel settings
 - `GEMINI_MODEL_MAIN` — exact Flash model ID from the API model list
 - `GEMINI_MODEL_LITE` — exact Flash-Lite model ID from the API model list
+- `GEMINI_MODEL_FALLBACK` — optional second model ID tried when the primary model fails (503, 5xx, timeout, exhausted 429 backoff); chain is MAIN, FALLBACK, LITE for the main tier and LITE, FALLBACK for the lite tier; pass `fallback: false` to pin one model (the eval runner must)
 - `NCBI_EMAIL` — contact email sent to NCBI E-utilities as the `email` parameter (optional; fallback lookups only)
 
 A committed `.env.example` lists these names with empty values.
