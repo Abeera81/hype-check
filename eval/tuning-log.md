@@ -21,3 +21,23 @@ Train split only. The test split has not been run and was not looked at.
 **Decision.** Keep v2: train macro-F1 improved (0.605 to 0.663), which was the keep rule. The cost is lower downplays recall (0.647 to 0.529, 11 of 17 down to 9 of 17).
 
 **Caveat.** v2 was written after reading train errors, so the v2 train numbers are development numbers and are optimistic; they are not evidence of held-out performance. This was one tuning pass; no further passes were made. A held-out estimate needs the test split, run once.
+
+**Freeze (2026-11-30).** Rubric v2 is frozen: no further tuning of any prompt, rubric or evaluation code. The test split was run once on this configuration (`--split test --tag v2-test`, model lite pinned, fallback off, fixed generation seed, `--resume`, 5 s between requests), starting from commit `7c1400a`. SHA-256 prefixes of the files that determine the run, taken immediately before it started (and checked again after it finished):
+
+```
+a0b7e2ddaf96501b  lib/prompts/rateStrength.ts
+dc4f1913791b8c3c  lib/prompts/zeroShotLabel.ts
+31855513713020ea  lib/prompts/shared.ts
+4875c544461a5dc1  lib/pipeline/rateStrength.ts
+10e8c7c43ee61f03  lib/pipeline/compare.ts
+7d20a739505d60c1  lib/gemini.ts
+a32512457b29ca6a  lib/eval/runner.ts
+41a70eed36d01764  lib/eval/client.ts
+4d876b889bd5f102  lib/eval/benchmark.ts
+442f059e5725f692  lib/eval/cli.ts
+39dbfa1338e1e2f6  lib/schemas.ts
+5f8bea9633d05550  lib/text.ts
+fcddd6999e855425  scripts/run-eval.ts
+```
+
+**Held-out result (2026-11-30).** The single test run (563 rows, 115 requests, no quota errors, no missing labels) gave Hype Check 64.1% accuracy and 0.583 macro-F1, against 57.2% / 0.363 for zero-shot and 61.3% / 0.253 for the majority class. The v2 numbers on the tuning set were 73.0% / 0.663, so the development numbers overstated held-out performance by about 9 points of accuracy and 0.08 macro-F1. The file hashes above were recomputed after the run and were identical. Re-check them at commit `7c1400a` or later with `npx tsx scripts/freeze-hashes.ts`.

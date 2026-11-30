@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 3.1 (better pairing, rubric v2) complete; test split not run
-- Current phase: 3 of 7 done except the one-time test-split run, which needs the owner's approval; next is Phase 4 — distortion flags, calibrated headline, results UI (F6, F7)
-- Next step: owner decides on the test-split run (about 114 requests for both systems on 563 rows) and the Phase 4 plan
-- Blocked by: none. Live budget for Phase 3.1 was 16 requests; 13 used (3 coffee smoke, 10 train rerun), 3 left
+- Current task: Phase 3.2 complete; the held-out test split has been run once on the frozen configuration
+- Current phase: 3 of 7 done; next is Phase 4 — distortion flags, calibrated headline, results UI (F6, F7), TechDesign §10
+- Next step: propose the Phase 4 plan, wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
+- Blocked by: none. Live budget for Phase 3.2 was 130 requests; 115 used
 
 ## Decisions
 
@@ -72,6 +72,16 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - Rubric v2 (`lib/prompts/rateStrength.ts`, tuned on TRAIN errors only, one pass): each level has a Cues line (1: associated with, linked to, lower risk among, plain statistics, trends; 2: may reduce, could lower, can lead to, suggests that X reduces; 3: reduces, cuts, prevents, protects, regulates, activates, predicts, identify the cause of; 0: null results, counts, prevalence), plus rules: reporting verbs (shows, found) do not change the rating, hedges lower a causal claim to 2, null results are 0 even with a causal verb. Result on the 100 train rows (Hype Check): accuracy 64.0% to 73.0%, macro-F1 0.605 to 0.663, matches recall 0.623 to 0.787, exaggerates recall 0.682 to 0.727, downplays recall 0.647 to 0.529; strength macro-F1 press 0.673 to 0.785, abstract 0.574 to 0.714. Kept v2 (macro-F1 improved). The v2 numbers are development numbers because train errors were read to write the cues. Test split not run; run it once with v2 (or a later final rubric) after the owner approves.
 - Eval runs are tagged: `--tag v2` writes `eval/runs/train-hype-lite-v2.jsonl` (v1 is the untagged `train-hype-lite.jsonl`). `npm run eval:results` groups by split, model and tag, adds a run-comparison table, and appends the hand-written `eval/tuning-log.md` to `eval/RESULTS.md`. Keep tuning-log.md free of verbatim benchmark rows (GPL-3.0).
 
+## Phase 3.2 Notes
+
+- FROZEN 2026-11-30: rating rubric v2 (`lib/prompts/rateStrength.ts`), the zero-shot prompt and the evaluation code are frozen at commit `7c1400a`. SHA-256 prefixes of the 13 files that determine the test run are in `eval/tuning-log.md` (and in `eval/RESULTS.md`); `npx tsx scripts/freeze-hashes.ts` recomputes them. They were identical before and after the test run.
+- Held-out test result (563 rows, gemini-3.5-flash-lite pinned, fallback off, seed 42, tag v2-test, 115 requests, no 429s, no missing labels): majority 61.3% accuracy / 0.253 macro-F1; zero-shot 57.2% / 0.363; Hype Check 64.1% / 0.583. Hype Check recall: matches 0.687, exaggerates 0.639, downplays 0.479; zero-shot downplays recall is 0.021. Strength rating macro-F1: press release 0.707, abstract 0.682. The tuning-set numbers (73.0% / 0.663) overstated held-out performance by about 9 accuracy points.
+- Honest reading: Hype Check beats both baselines clearly on macro-F1, but its accuracy gain over always predicting matches is small (64.1% vs 61.3%) because it trades matches recall for catching exaggerations and downplays. With n = 563 a few accuracy points is roughly within noise; the macro-F1 gap is not. The Hype Check rubric was tuned on train and the zero-shot prompt never was, so the comparison favors Hype Check.
+- Generation seed: `GENERATION_SEED = 42` in `lib/gemini.ts`, carried by `MODEL_SETTINGS` for both tiers and sent as `config.seed`. If a model answers 400 with a message that mentions "seed", that model is retried at once without a seed (no backoff, no chain move) and remembered as seedless for the process (`isSeedUnsupported`, `resetSeedSupport`). Offline tested only. The lite model accepted the seed in the test run (the request count was exactly 115 = 57 + 58, no retry).
+- pairEvidence re-ask: if the model returns an invalid index for a claim (out of range, or not one of that claim's candidates), one extra call asks only about those claims with the same candidates; a second invalid answer becomes null. Claims the model leaves out are not re-asked. `PairResult.reasked` and `droppedIndices` count them.
+- Results layout (`eval/RESULTS.md`): headline test-split results first, then the train split labeled as the tuning set (with the v1 to v2 comparison), then the tuning log and freeze record, then limitations. Run files may use hyphenated tags (`train-hype-lite-v2.jsonl`, `test-hype-lite-v2-test.jsonl`); `parseRunFileName` in `lib/eval/runner.ts` is the single parser.
+- A test-split rerun costs about 115 requests per configuration. Do not rerun it to chase a better number; if a prompt, rubric or the model changes, record the change and run once more under a new tag.
+
 ## Known Issues
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
@@ -84,7 +94,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - [x] Phase 1 — Ingestion (F1, F2) (typecheck, unit tests, lint, build green 2026-11-30)
 - [x] Phase 1.1 — Resilient paper lookup (typecheck, 160 unit tests, lint, build green; live test passed in 6.1 s on its last run, 2026-11-30)
 - [x] Phase 2 — Study profile, claims, quote verifier (F3, F4) (typecheck, 348 unit tests, lint, build green; full live smoke passed 2026-11-30)
-- [x] Phase 3 — Strength comparison + eval harness (F5, F8) (typecheck, tests, lint, build green; train-split eval and coffee smoke run 2026-11-30; test split pending approval)
+- [x] Phase 3 — Strength comparison + eval harness (F5, F8) (typecheck, tests, lint, build green; train and held-out test splits run 2026-11-30, rubric v2 frozen)
 - [ ] Phase 4 — Distortion flags, calibrated headline, results UI (F6, F7)
 - [ ] Phase 5 — Demo fixtures, polish, deploy, security pass (F9)
 - [ ] Phase 6 — Full eval, README, screenshots, video
