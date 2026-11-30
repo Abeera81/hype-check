@@ -4,9 +4,9 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 0 complete; awaiting plan approval for Phase 1
-- Current phase: 0 of 7 done; next is Phase 1 — Ingestion (F1, F2), TechDesign §10
-- Next step: propose Phase 1 plan (sentence split, safeFetch, Europe PMC + JATS parse, paste/URL input), wait for approval
+- Current task: Phase 1 complete (committed locally, not pushed)
+- Current phase: 1 of 7 done; next is Phase 2 — Study profile, claims, quote verifier (F3, F4), TechDesign §10
+- Next step: propose Phase 2 plan (lib/gemini.ts, prompts, profileStudy, extractClaims, verifyQuotes), wait for approval
 - Blocked by: none
 
 ## Decisions
@@ -29,14 +29,27 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - Removed scaffold options cacheComponents and partialPrefetching from next.config.ts to keep dynamic routes simple.
 - First Playwright launch after browser install crashed once ("Target crashed"); two later runs passed.
 
+## Phase 1 Notes
+
+- `lib/text.ts`: `normalize()` is the shared normalizer for `verifyQuotes` (curly quotes/dashes to ASCII, zero-width removed, whitespace collapsed). `splitSentences()` splits on line breaks too, strips bullet markers, skips abbreviations, decimals, p-values; linear time (a 200k-char single line splits in well under a second).
+- `lib/safeFetch.ts`: `SafeFetchError` has a `code`. Options: `accept` (html default; xml/json for Europe PMC), `timeoutMs`, `maxBytes`, `maxRedirects`, injectable `resolveHost` and `fetchImpl` for tests. `isBlockedAddress()` is exported.
+- `lib/jats.ts`: `parseJats()` returns title plus sections (abstract, introduction, methods, results, discussion, limitations, conclusion, other). Headings are excluded from section text. Limitations come from a section title or a "limitation" sub-heading; paragraphs with no heading stay in discussion.
+- `lib/pipeline/ingestArticle.ts`: `links` are `{ href, text, context }`, not bare hrefs, so identifiers can be ranked by link text and surrounding sentence. Same-host links are dropped. Over 60k chars truncates with `truncated: true`. Errors: `fetch_blocked`, `no_text` (empty paste).
+- `lib/pipeline/paperIdentifiers.ts`: ranked candidates, tier 0 explicit user input, 1 context words (study, published, journal, researchers, paper...), 2 journal/doi.org hosts, 3 rest; first appearance breaks ties.
+- `lib/pipeline/resolvePaper.ts`: input `{ paperId?, paperText?, articleLinks, articleText }`. A pasted `paperText` skips all network calls. Tries up to 3 ranked candidates (only the explicit one when the user gave an id). Returns `candidates` and `chosen`. Errors: `no_identifier`, `not_found`, `no_text`, plus `lookup_failed` (service unreachable). `deps.timeoutMs` overrides the 8 s default.
+- Fixtures in `tests/fixtures/europepmc/`: two OA searches (BMC Medicine coffee/tea, CC BY 4.0, plus a nutrition paper), one closed paper search, and the coffee paper's fullTextXML (PMC9673438).
+- `tests/resolve.network.test.ts` runs only with `RUN_NETWORK=1`.
+
 ## Known Issues
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
+- DNS rebinding: `safeFetch` resolves and checks the host, then `fetch` resolves it again. A hostile DNS server could answer differently the second time. Accepted for the MVP; closing it needs a custom connection agent that pins the checked IP.
+- Europe PMC latency is erratic (0.8 s to 30 s+, occasional 503s and timeouts on 2026-11-30). The 8 s default timeout will fail some live lookups, and the Vercel Hobby function limit also bites. Decide on a longer Europe PMC timeout, retry, and demo-fixture fallback in Phase 5.
 
 ## Completed
 
 - [x] Phase 0 — Scaffold and tooling (typecheck, test, lint, build, test:e2e all green 2026-11-30)
-- [ ] Phase 1 — Ingestion (F1, F2)
+- [x] Phase 1 — Ingestion (F1, F2) (typecheck, 125 unit tests, lint, build green; live Europe PMC test passed with a 55 s timeout, failed once at the 8 s default 2026-11-30)
 - [ ] Phase 2 — Study profile, claims, quote verifier (F3, F4)
 - [ ] Phase 3 — Strength comparison + eval harness (F5, F8)
 - [ ] Phase 4 — Distortion flags, calibrated headline, results UI (F6, F7)
