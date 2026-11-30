@@ -1,15 +1,19 @@
-import { generateJson, type GenerateDeps } from "@/lib/gemini";
+import { generateJson, STAGE_TIERS, type GenerateDeps } from "@/lib/gemini";
 import {
   buildClaimsSystem,
   buildClaimsUser,
   claimsOutputSchema,
 } from "@/lib/prompts/extractClaims";
 import type { Quote } from "@/lib/schemas";
-import { normalize, type Sentence } from "@/lib/text";
+import { matchesHypeLexicon, normalize, type Sentence } from "@/lib/text";
 import { verifyQuotes } from "./verifyQuotes";
 
-export const MAX_CLAIMS = 8;
+export const MAX_CLAIMS = 10;
 const TITLE_ID = 0;
+
+const ADVICE_PATTERN = /\b(?:should|try|consider|avoid|drink|eat|start|stop|switch|make sure)\b/i;
+const PEOPLE_PATTERN =
+  /\b(?:people|person|adults?|patients?|men|women|children|kids|humans?|drinkers?|consumers?|participants?|volunteers?|everyone|everybody|you|your|we|us|individuals?|users?|readers?|smokers?|residents?)\b/i;
 
 export type ClaimsInput = {
   title: string | null;
@@ -17,12 +21,17 @@ export type ClaimsInput = {
   sentences: Sentence[];
 };
 
+export type ClaimsDeps = GenerateDeps & { lexicon?: boolean };
+
+export type ClaimSource = "model" | "lexicon";
+
 export type ArticleClaim = {
   id: string;
   sentenceIndex: number | null;
   articleSentence: Quote;
   isAdvice: boolean;
   mentionsHumans: boolean;
+  source: ClaimSource;
 };
 
 export type ClaimsResult = {
@@ -33,6 +42,13 @@ export type ClaimsResult = {
 };
 
 type Candidate = { id: number; sentenceIndex: number | null; text: string };
+
+type Pick = {
+  candidate: Candidate;
+  isAdvice: boolean;
+  mentionsHumans: boolean;
+  source: ClaimSource;
+};
 
 function buildCandidates(input: ClaimsInput): Candidate[] {
   const candidates: Candidate[] = [];
@@ -50,22 +66,23 @@ function buildCandidates(input: ClaimsInput): Candidate[] {
 
 export async function extractClaims(
   input: ClaimsInput,
-  deps: GenerateDeps = {},
+  deps: ClaimsDeps = {},
 ): Promise<ClaimsResult> {
+  const { lexicon = true, ...geminiDeps } = deps;
   const candidates = buildCandidates(input);
   const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
 
   const { data, modelId } = await generateJson({
-    model: "main",
+    model: STAGE_TIERS.extractClaims,
     stage: "extractClaims",
     system: buildClaimsSystem(),
     user: buildClaimsUser(candidates.map(({ id, text }) => ({ id, text }))),
     schema: claimsOutputSchema,
-    deps,
+    deps: geminiDeps,
   });
 
   const seen = new Set<number>();
-  const picked: Array<{ candidate: Candidate; isAdvice: boolean; mentionsHumans: boolean }> = [];
+  const picks: Pick[] = [];
   let droppedIndices = 0;
   for (const claim of data.claims) {
     const candidate = byId.get(claim.id);
@@ -74,23 +91,41 @@ export async function extractClaims(
       continue;
     }
     seen.add(claim.id);
-    picked.push({ candidate, isAdvice: claim.isAdvice, mentionsHumans: claim.mentionsHumans });
+    picks.push({
+      candidate,
+      isAdvice: claim.isAdvice,
+      mentionsHumans: claim.mentionsHumans,
+      source: "model",
+    });
   }
 
-  const quotes: Quote[] = picked.map(({ candidate }) => ({ text: candidate.text, source: "article" }));
+  if (lexicon) {
+    for (const candidate of candidates) {
+      if (seen.has(candidate.id) || !matchesHypeLexicon(candidate.text)) continue;
+      picks.push({
+        candidate,
+        isAdvice: ADVICE_PATTERN.test(candidate.text),
+        mentionsHumans: PEOPLE_PATTERN.test(candidate.text),
+        source: "lexicon",
+      });
+    }
+  }
+
+  const capped = picks.slice(0, MAX_CLAIMS);
+  const quotes: Quote[] = capped.map(({ candidate }) => ({ text: candidate.text, source: "article" }));
   const articleSource = [input.title ?? "", input.text].join("\n");
   const verified = verifyQuotes(quotes, { article: articleSource });
   const keptTexts = new Set(verified.kept.map((quote) => quote.text));
 
-  const claims = picked
+  const claims = capped
     .filter(({ candidate }) => keptTexts.has(candidate.text))
-    .slice(0, MAX_CLAIMS)
-    .map(({ candidate, isAdvice, mentionsHumans }, position) => ({
+    .map(({ candidate, isAdvice, mentionsHumans, source }, position) => ({
       id: `c${position + 1}`,
       sentenceIndex: candidate.sentenceIndex,
       articleSentence: { text: candidate.text, source: "article" as const },
       isAdvice,
       mentionsHumans,
+      source,
     }));
 
   return { claims, droppedQuotes: verified.droppedCount, droppedIndices, model: modelId };

@@ -1,5 +1,5 @@
 import type { PaperSection, PaperSections } from "@/lib/jats";
-import { generateJson, type GenerateDeps } from "@/lib/gemini";
+import { generateJson, STAGE_TIERS, type GenerateDeps } from "@/lib/gemini";
 import {
   buildProfileSystem,
   buildProfileUser,
@@ -113,7 +113,7 @@ export async function profileStudy(
   const shown = new Map(selected.map((sentence) => [sentence.index, sentence]));
 
   const { data, modelId } = await generateJson({
-    model: "lite",
+    model: STAGE_TIERS.profileStudy,
     stage: "profileStudy",
     system: buildProfileSystem(),
     user: buildProfileUser(

@@ -10,6 +10,13 @@ export const MODEL_SETTINGS: Record<ModelTier, { thinkingLevel: ThinkingEffort; 
   lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000 },
 };
 
+export type StageName = "profileStudy" | "extractClaims";
+
+export const STAGE_TIERS: Record<StageName, ModelTier> = {
+  profileStudy: "lite",
+  extractClaims: "lite",
+};
+
 export const STAGE_DEADLINE_MS = 75000;
 
 export type GeminiErrorCode =
@@ -168,6 +175,10 @@ export function resolveModelChain(
   return chain;
 }
 
+export function modelTierOf(modelId: string, env: Env = process.env): ModelTier {
+  return modelId === envValue(env, "GEMINI_MODEL_LITE") ? "lite" : "main";
+}
+
 export function toJsonSchema(schema: z.ZodType): unknown {
   const jsonSchema = { ...(z.toJSONSchema(schema) as Record<string, unknown>) };
   delete jsonSchema.$schema;
@@ -196,16 +207,19 @@ type Runtime = {
   client: GeminiClient;
   sleep: (ms: number) => Promise<void>;
   limiter: Limiter;
-  timeoutMs: number;
   deadlineAt: number;
 };
 
-async function timedCall(runtime: Runtime, request: GeminiRequest): Promise<string> {
+async function timedCall(
+  runtime: Runtime,
+  request: GeminiRequest,
+  requestTimeoutMs: number,
+): Promise<string> {
   return runtime.limiter(async () => {
     const remaining = runtime.deadlineAt - Date.now();
     if (remaining <= 0) throw new StageDeadlineError();
-    const limitedByDeadline = remaining <= runtime.timeoutMs;
-    const timeoutMs = limitedByDeadline ? remaining : runtime.timeoutMs;
+    const limitedByDeadline = remaining <= requestTimeoutMs;
+    const timeoutMs = limitedByDeadline ? remaining : requestTimeoutMs;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
@@ -230,6 +244,7 @@ async function attemptModel(
   runtime: Runtime,
   request: GeminiRequest,
   isLast: boolean,
+  requestTimeoutMs: number,
 ): Promise<ModelOutcome> {
   const maxServerRetries = isLast ? BACKOFF_MS.length : SERVER_RETRIES_BEFORE_NEXT_MODEL;
   let serverRetries = 0;
@@ -240,7 +255,7 @@ async function attemptModel(
   };
   for (;;) {
     try {
-      const text = await timedCall(runtime, request);
+      const text = await timedCall(runtime, request, requestTimeoutMs);
       return { ok: true, text };
     } catch (error) {
       if (error instanceof GeminiError || error instanceof StageDeadlineError) throw error;
@@ -262,18 +277,31 @@ async function attemptModel(
   }
 }
 
+type ChainOverrides = {
+  env: Env;
+  thinkingLevel?: ThinkingEffort;
+  requestTimeoutMs?: number;
+};
+
 async function generateAcrossChain(
   runtime: Runtime,
   chain: string[],
   startIndex: number,
-  request: Omit<GeminiRequest, "model">,
+  request: Omit<GeminiRequest, "model" | "thinkingLevel">,
+  overrides: ChainOverrides,
 ): Promise<{ text: string; modelIndex: number }> {
   const failures: Array<{ kind: FailureKind; error: unknown }> = [];
   for (let index = startIndex; index < chain.length; index++) {
+    const settings = MODEL_SETTINGS[modelTierOf(chain[index], overrides.env)];
     const outcome = await attemptModel(
       runtime,
-      { ...request, model: chain[index] },
+      {
+        ...request,
+        model: chain[index],
+        thinkingLevel: overrides.thinkingLevel ?? settings.thinkingLevel,
+      },
       index === chain.length - 1,
+      overrides.requestTimeoutMs ?? settings.requestTimeoutMs,
     );
     if (outcome.ok) return { text: outcome.text, modelIndex: index };
     failures.push(outcome);
@@ -296,18 +324,20 @@ export async function generateJson<Schema extends z.ZodType>(
   const deps = options.deps ?? {};
   const env = deps.env ?? process.env;
   const chain = resolveModelChain(options.model, env, deps.fallback ?? true);
-  const settings = MODEL_SETTINGS[options.model];
   const stage = options.stage ?? options.model;
   const stageDeadlineMs = deps.stageDeadlineMs ?? STAGE_DEADLINE_MS;
   const runtime: Runtime = {
     client: deps.client ?? (sharedClient ??= createGeminiClient(env)),
     sleep: deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
     limiter: deps.limiter ?? sharedLimiter,
-    timeoutMs: deps.requestTimeoutMs ?? settings.requestTimeoutMs,
     deadlineAt: Date.now() + stageDeadlineMs,
   };
   const jsonSchema = toJsonSchema(options.schema);
-  const thinkingLevel = options.thinkingLevel ?? deps.thinkingLevel ?? settings.thinkingLevel;
+  const overrides: ChainOverrides = {
+    env,
+    thinkingLevel: options.thinkingLevel ?? deps.thinkingLevel,
+    requestTimeoutMs: deps.requestTimeoutMs,
+  };
 
   let user = options.user;
   let startIndex = 0;
@@ -315,12 +345,13 @@ export async function generateJson<Schema extends z.ZodType>(
   for (let attempt = 0; attempt < 2; attempt++) {
     let generated: { text: string; modelIndex: number };
     try {
-      generated = await generateAcrossChain(runtime, chain, startIndex, {
-        system: options.system,
-        user,
-        jsonSchema,
-        thinkingLevel,
-      });
+      generated = await generateAcrossChain(
+        runtime,
+        chain,
+        startIndex,
+        { system: options.system, user, jsonSchema },
+        overrides,
+      );
     } catch (error) {
       if (error instanceof StageDeadlineError) {
         throw new GeminiError(

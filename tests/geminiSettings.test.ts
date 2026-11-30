@@ -4,7 +4,9 @@ import {
   GeminiError,
   generateJson,
   MODEL_SETTINGS,
+  modelTierOf,
   STAGE_DEADLINE_MS,
+  STAGE_TIERS,
   type GeminiClient,
   type GeminiRequest,
 } from "@/lib/gemini";
@@ -216,5 +218,107 @@ describe("stage deadline", () => {
       deps: { client, env: ENV, stageDeadlineMs: 5000 },
     });
     expect(answer.data).toEqual(valid);
+  });
+});
+
+describe("stage tiers and per-model settings", () => {
+  it("configures the stage tiers in one place", () => {
+    expect(STAGE_TIERS).toEqual({ profileStudy: "lite", extractClaims: "lite" });
+  });
+
+  it("classifies a model by its own tier", () => {
+    expect(modelTierOf("model-lite", ENV)).toBe("lite");
+    expect(modelTierOf("model-main", ENV)).toBe("main");
+    expect(modelTierOf("model-fallback", ENV)).toBe("main");
+    expect(modelTierOf("anything", { GEMINI_MODEL_MAIN: "anything" })).toBe("main");
+  });
+
+  async function levels(
+    tier: "main" | "lite",
+    env: Record<string, string>,
+    steps: Parameters<typeof scriptedClient>[0],
+    fallback?: boolean,
+  ) {
+    const { client, requests } = scriptedClient(steps);
+    await generateJson({
+      ...base,
+      model: tier,
+      deps: { client, env, fallback, sleep: async () => undefined },
+    }).catch(() => undefined);
+    return requests.map((request) => `${request.model}:${request.thinkingLevel}`);
+  }
+
+  it("uses the pinned model's own tier, not the requested tier", async () => {
+    const pinnedLiteFromMain = await levels("main", { ...ENV, GEMINI_MODEL_MAIN: "model-lite" }, [valid], false);
+    expect(pinnedLiteFromMain).toEqual(["model-lite:minimal"]);
+
+    const pinnedFallbackFromLite = await levels(
+      "lite",
+      { ...ENV, GEMINI_MODEL_LITE: "model-fallback", GEMINI_MODEL_FALLBACK: "model-fallback-x" },
+      [valid],
+      false,
+    );
+    expect(pinnedFallbackFromLite).toEqual(["model-fallback:minimal"]);
+
+    expect(await levels("main", ENV, [valid], false)).toEqual(["model-main:low"]);
+    expect(await levels("lite", ENV, [valid], false)).toEqual(["model-lite:minimal"]);
+  });
+
+  it("gives each model in a chain its own tier's thinking level", async () => {
+    const mainChain = await levels("main", ENV, [httpError(503)]);
+    expect(mainChain).toEqual([
+      "model-main:low",
+      "model-main:low",
+      "model-fallback:low",
+      "model-fallback:low",
+      "model-lite:minimal",
+      "model-lite:minimal",
+      "model-lite:minimal",
+      "model-lite:minimal",
+    ]);
+
+    const liteChain = await levels("lite", ENV, [httpError(503), httpError(503), httpError(503), httpError(503), httpError(503), valid]);
+    expect(liteChain.slice(0, 2)).toEqual(["model-lite:minimal", "model-lite:minimal"]);
+    expect(liteChain.slice(2)).toEqual([
+      "model-fallback:low",
+      "model-fallback:low",
+      "model-fallback:low",
+      "model-fallback:low",
+    ]);
+  });
+
+  it("lets an explicit override win over every model's tier", async () => {
+    const { client, requests } = scriptedClient([httpError(503), httpError(503), valid]);
+    await generateJson({
+      ...base,
+      model: "main",
+      thinkingLevel: "medium",
+      deps: { client, env: ENV, sleep: async () => undefined },
+    });
+    expect(new Set(requests.map((request) => request.thinkingLevel))).toEqual(new Set(["medium"]));
+  });
+
+  it("applies the lite timeout of 30 s to a lite model pinned from the main tier", async () => {
+    vi.useFakeTimers();
+    const { client, requests } = hangingClient();
+    const settled = generateJson({
+      ...base,
+      model: "main",
+      deps: {
+        client,
+        env: { ...ENV, GEMINI_MODEL_MAIN: "model-lite" },
+        fallback: false,
+        sleep: async () => undefined,
+      },
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(29999);
+    expect(requests[0].signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests[0].signal?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(300000);
+    await settled;
   });
 });

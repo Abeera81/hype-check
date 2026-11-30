@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { containsInteger, extractIntegers, normalize, splitSentences } from "@/lib/text";
+import {
+  containsInteger,
+  extractIntegers,
+  hypeMatches,
+  matchesHypeLexicon,
+  normalize,
+  splitSentences,
+} from "@/lib/text";
 
 const texts = (input: string) => splitSentences(input).map((sentence) => sentence.text);
 
@@ -184,5 +191,84 @@ describe("extractIntegers and containsInteger", () => {
 
   it("returns an empty set when there are no digits", () => {
     expect(extractIntegers("no numbers here").size).toBe(0);
+  });
+});
+
+describe("hype lexicon", () => {
+  it.each([
+    "Coffee protects your heart.",
+    "The drug protected patients from infection.",
+    "Protecting against stroke is easy.",
+    "A daily walk prevents heart disease.",
+    "Exercise prevented most cases.",
+    "Garlic cures colds.",
+    "The therapy cured the disease.",
+    "A new diet cuts your risk of cancer.",
+    "Tea cut the risk of dying by a fifth.",
+    "Cutting the odds of a stroke matters.",
+    "Coffee and tea together slash your risk of dying early",
+    "The plan slashed the chance of relapse.",
+    "Walking reduces your risk of diabetes.",
+    "Fiber reduced the risk of cancer.",
+    "Sleep lowers their chance of illness.",
+    "Blueberries boost memory.",
+    "The tonic boosted energy.",
+    "This study proves that coffee works.",
+    "The result was proven in trials.",
+    "Researchers proved the link.",
+    "Green tea is good for everyone.",
+    "Blueberries could be the secret to a sharper mind.",
+    "Moderate drinking is linked to longer life.",
+    "Fish is linked to longevity.",
+    "A glass of wine adds years to your life.",
+    "Daily walks added three years to their lives.",
+    "Garlic wards off colds.",
+    "Vitamin C is warding off infection.",
+    "Sleep is key to good health.",
+    "Fiber and water are the key to digestion.",
+    "If you want to live longer, drink tea.",
+    "People who eat nuts are living longer.",
+  ])("matches %s", (sentence) => {
+    expect(matchesHypeLexicon(sentence)).toBe(true);
+  });
+
+  it.each([
+    "The study found an association with a lower risk of death.",
+    "The authors cannot prove that coffee causes longer life.",
+    "This does not prove a causal link.",
+    "It doesn’t prove anything.",
+    "The trial did not prove benefit.",
+    "The hospital provides care.",
+    "Funding was provided by the council.",
+    "The drug was approved last year.",
+    "Protective effects were not examined.",
+    "A preventive program was offered.",
+    "The council will cut costs.",
+    "The report cut across all ages.",
+    "The key to the cabinet is lost.",
+    "The goods for sale were pricey.",
+    "He was curious about the secure room.",
+    "Coffee is the world's most popular morning drink.",
+    "Participants completed a questionnaire.",
+    "",
+  ])("does not match %s", (sentence) => {
+    expect(matchesHypeLexicon(sentence)).toBe(false);
+  });
+
+  it("matches the coffee fixture sentence about heart health", () => {
+    const sentence =
+      "The findings mean that coffee and tea are good for everyone's heart, the news site reported.";
+    expect(matchesHypeLexicon(sentence)).toBe(true);
+    expect(hypeMatches(sentence)).toEqual(["good for"]);
+  });
+
+  it("ignores case, curly quotes and extra whitespace", () => {
+    expect(matchesHypeLexicon("COFFEE   PROTECTS you")).toBe(true);
+    expect(matchesHypeLexicon("Coffee doesn’t   prove it")).toBe(false);
+  });
+
+  it("reports every phrase that matched", () => {
+    const matches = hypeMatches("Tea protects you and boosts memory, so live longer.");
+    expect(matches).toEqual(expect.arrayContaining(["protects", "boosts", "live longer"]));
   });
 });

@@ -16,6 +16,42 @@ export function normalize(text: string): string {
     .trim();
 }
 
+const NEGATION_BEFORE =
+  "(?<!\\b(?:not|never|cannot|can't|don't|doesn't|didn't|won't|couldn't|nor)\\s)";
+
+const HYPE_PATTERNS: RegExp[] = [
+  /\bprotect(?:s|ed|ing)?\b/i,
+  /\bprevent(?:s|ed|ing)?\b/i,
+  /\bcur(?:e|es|ed|ing)\b/i,
+  /\bcut(?:s|ting)?\s+(?:\w+\s+){0,2}(?:risk|chance|chances|odds|mortality|deaths?)\b/i,
+  /\bslash(?:es|ed|ing)?\b/i,
+  /\b(?:reduc(?:e|es|ed|ing)|lower(?:s|ed|ing)?)\s+(?:your|the|their|his|her|its)\s+(?:risk|chance|chances|odds)\b/i,
+  /\bboost(?:s|ed|ing)?\b/i,
+  new RegExp(`${NEGATION_BEFORE}\\bprov(?:e|es|ed|en|ing)\\b`, "i"),
+  /\bgood\s+for\b/i,
+  /\bthe\s+secret\s+(?:to|of)\b/i,
+  /\blinked\s+to\s+(?:a\s+)?(?:longer\b|longevity\b|living\s+longer\b)/i,
+  /\badd(?:s|ed|ing)?\s+(?:\w+\s+){0,2}years?\s+to\s+(?:your|their|his|her|a|the)\s+(?:life|lives|lifespan)\b/i,
+  /\badds?\s+years\b/i,
+  /\bward(?:s|ed|ing)?\s+off\b/i,
+  /\b(?:is|are|was|were)\s+(?:the\s+)?key\s+to\b/i,
+  /\b(?:live|lives|living)\s+longer\b/i,
+];
+
+export function hypeMatches(sentence: string): string[] {
+  const text = normalize(sentence);
+  const found: string[] = [];
+  for (const pattern of HYPE_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) found.push(match[0].toLowerCase());
+  }
+  return found;
+}
+
+export function matchesHypeLexicon(sentence: string): boolean {
+  return hypeMatches(sentence).length > 0;
+}
+
 const NUMBER_RUN = /\d[\d.,    ]*\d|\d/g;
 const GROUPED_NUMBER = /^\d{1,3}(?:[.,    ]\d{3})+$/;
 const MAGNITUDE_WORD = /^\s*(?:million|billion|trillion|thousand|hundred|k\b)/i;

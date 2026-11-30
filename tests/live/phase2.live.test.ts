@@ -114,12 +114,17 @@ describe.skipIf(process.env.RUN_LIVE !== "1")("Phase 2 live smoke (real Gemini A
 
       if (stages.includes("claims")) {
         const startedAt = performance.now();
+        const pinned = process.env.LIVE_CLAIMS_MODEL;
         const claimsDeps =
-          process.env.LIVE_CLAIMS_MODEL === "lite"
+          pinned === "lite" || pinned === "fallback"
             ? {
                 client: wrapped,
                 fallback: false,
-                env: { ...process.env, GEMINI_MODEL_MAIN: process.env.GEMINI_MODEL_LITE },
+                env: {
+                  ...process.env,
+                  GEMINI_MODEL_MAIN:
+                    pinned === "lite" ? process.env.GEMINI_MODEL_LITE : process.env.GEMINI_MODEL_FALLBACK,
+                },
               }
             : deps;
         const claims = await extractClaims(

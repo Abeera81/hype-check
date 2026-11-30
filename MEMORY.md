@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 2 code complete and passing offline (280 tests); live smoke passes for profile (lite) and claims (lite, pinned) but not for claims on the main tier
-- Current phase: 2 of 7 in progress (Gemini client with thinking levels, timeouts, stage deadline and model fallback chain, prompts, profileStudy, extractClaims, verifyQuotes)
-- Next step: get one live claims answer from GEMINI_MODEL_MAIN or GEMINI_MODEL_FALLBACK (one live request left of the 4 granted on 2026-11-30), or decide to run claims on lite; then commit "Phase 2: live smoke passing"
-- Blocked by: gemini-3.8-flash (GEMINI_MODEL_MAIN) returned 503 "high demand" on every live claims request, now also with thinking level low; the fallback gemini-3.6-flash has only been tried before the thinking change
+- Current task: Phase 2 complete (348 offline tests, full live smoke passed on 2026-11-30)
+- Current phase: 2 of 7 done; next is Phase 3 — Strength comparison + eval harness (F5, F8), TechDesign §10
+- Next step: propose the Phase 3 plan (pairEvidence, rateStrength, compare, eval scripts), wait for approval
+- Blocked by: none
 
 ## Decisions
 
@@ -15,6 +15,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - 2026-11-30 Next.js App Router + TypeScript on Vercel free tier; no database, no auth.
 - 2026-11-30 LLM extracts and rates; code decides labels; every quote verified verbatim.
 - 2026-11-30 Scope: English, health/life-science news, open-access papers via Europe PMC.
+- 2026-11-30 Model decision: profileStudy and extractClaims both run on the lite tier (`STAGE_TIERS` in `lib/gemini.ts`) because gemini-3.8-flash (GEMINI_MODEL_MAIN) returned 503 "high demand" on every live request that day. Phase 3 eval will compare lite vs flash per stage if quota allows, and the eval runner must pin one model with `deps.fallback: false`.
 
 ## AI / Tooling Decisions
 
@@ -45,13 +46,14 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Phase 2 Notes
 
-- Live results 2026-11-30 (10 real requests in total): profileStudy on the lite model worked first try (1.9 s, valid JSON, schema accepted); the exact response is saved as `tests/fixtures/gemini/profile-coffee-response.json` with a regression test. extractClaims on the main model (gemini-3.8-flash) got 503 UNAVAILABLE ("This model is currently experiencing high demand") on 4 of 5 requests and a 30 s timeout on the fifth; the fallback (gemini-3.6-flash) also timed out at 30 s. Not a 429 and not a schema problem. extractClaims pinned to the lite model (gemini-3.5-flash-lite) passed in 1.5 s with 4 valid verbatim claims and 0 dropped, so the claims prompt, schema and parsing work live.
-- Claims prompt v2 (headline rule, advice rule, strongest-wording preference, invented few-shot example): with the old prompt the lite model skipped the headline, the most causal opening sentence and both advice sentences. With v2 (live, lite pinned, 1.3 s, 8 claims, 0 dropped) it captured the headline, the opening sentence ("protects you from an early death") and both advice sentences with isAdvice true. It still skipped "The findings mean that coffee and tea are good for everyone's heart" (a strong causal sentence) while keeping weaker findings sentences, so the cap-8 "most strongly worded" preference is not reliable on lite. Judge claims quality in the Phase 3 eval before trusting lite for this stage.
-- Gemini 3.x settings (`MODEL_SETTINGS` in `lib/gemini.ts`): no temperature; `thinkingConfig.thinkingLevel` is "low" for the main tier and "minimal" for lite (overridable per call or via deps); request timeout 45 s main, 30 s lite; 75 s stage deadline across the whole fallback chain, after which `generateJson` throws `ai_unavailable` with `stage` set to the stage name (`profileStudy`, `extractClaims`) so the UI can show partial results. The level follows the requested tier even when a fallback model answers.
-- Model chain (`lib/gemini.ts`): main tier tries GEMINI_MODEL_MAIN, then GEMINI_MODEL_FALLBACK, then GEMINI_MODEL_LITE; lite tier tries LITE then FALLBACK; missing fallback means a shorter chain, duplicates dropped. Per model: 429 uses the 1/2/4 s backoff; 5xx or a 30 s timeout gets one retry (the last model in the chain gets three); 404 moves on; other 4xx throw `ai_unavailable` at once. `generateJson` returns `modelId` (the model that answered) and `fallbackUsed`; the stage results already expose it as `model` for `meta.models`. `deps.fallback: false` pins one model; the Phase 3 eval runner must use it. Worst case when every model fails is 8 requests and roughly 4 minutes, which needs a UI progress state or a lower overall deadline.
-- The live test (`tests/live/phase2.live.test.ts`) is skipped unless `RUN_LIVE=1`; `LIVE_MAX_REQUESTS` caps total requests (retries included), `LIVE_STAGES` picks `profile`, `claims` or both, and a recorder writes per-request model, status, duration and raw response to `LIVE_OUTPUT_FILE`.
-- Sentence numbering: paper prompts use the original `PaperSentence.index`; article prompts use `sentence.index + 1`, with id 0 reserved for a title that is not already a body sentence.
-- Live test switches: `LIVE_STAGES` (profile, claims), `LIVE_MAX_REQUESTS` (hard cap, retries included), `LIVE_CLAIMS_MODEL=lite` (pins claims to the lite model, fallback off), `LIVE_OUTPUT_FILE`. The report also has a `captured` block (headline, opening sentence, both advice sentences). Raw recorder output from this session is in `eval/runs/phase2-live*.json` (gitignored).
+- Live results 2026-11-30 (13 real requests in total). Final full smoke, 2 requests, all on gemini-3.5-flash-lite: profileStudy 1.6 s (minimal thinking; observational, humans, n=498158, 4 verbatim discussion limitations, 0 dropped) and extractClaims 3.2 s (7 model claims plus 2 lexicon claims, 0 dropped). It captured the headline, the causal opening sentence and both advice sentences. Raw recorder output is in `eval/runs/phase2-live*.json` (gitignored).
+- Earlier live failures: gemini-3.8-flash (main) got 503 "This model is currently experiencing high demand" on 5 claims requests (also with thinking level low) and had one 30 s timeout; gemini-3.6-flash (fallback) timed out once at default thinking, then answered in 2.0 s with thinking low and returned the same claim ids as lite. This was a capacity problem, not a schema one: Gemini accepted the profile and claims schemas on the first try.
+- Tiers and settings (`lib/gemini.ts`): `STAGE_TIERS` maps each stage to a tier (both lite now); `MODEL_SETTINGS` holds thinking level and timeout per tier (main: low, 45 s; lite: minimal, 30 s); no temperature is sent. A model's thinking level and timeout come from its own tier (the GEMINI_MODEL_LITE id is lite, anything else is main), so a pinned or fallback model never inherits the requested tier. Overrides: `thinkingLevel` per call or in deps, `requestTimeoutMs` in deps.
+- Model chain: main tier tries GEMINI_MODEL_MAIN, GEMINI_MODEL_FALLBACK, GEMINI_MODEL_LITE; lite tier tries LITE then FALLBACK; a missing fallback is a shorter chain; duplicates dropped. Per model: 429 uses the 1/2/4 s backoff then moves on; 5xx or timeout gets one retry (the last model gets three); 404 moves on; other 4xx throw `ai_unavailable`. A 75 s stage deadline covers the whole chain, then `ai_unavailable` with `stage` set so the UI can show partial results. `generateJson` returns `modelId` (the answering model, goes to `meta.models`) and `fallbackUsed`; `deps.fallback: false` pins one model.
+- extractClaims: the model picks sentence numbers only (article ids are `sentence.index + 1`; id 0 is a title that is not already a body sentence). A deterministic hype lexicon (`hypeMatches` in `lib/text.ts`: protects, prevents, cures, cuts the risk, slashes, reduces your risk, boosts, proves (not after a negation), good for, the secret to, linked to longer life, adds years, wards off, is key to, live longer) then adds any matching sentence the model skipped, marked `source: "lexicon"` (model picks are `"model"`). Total cap 10: all model picks first, then lexicon picks in article order. `deps.lexicon: false` turns it off. Known false positive: "Scientists have argued for decades about whether either one is good for the body." matched "good for" on the live run; consider skipping lexicon matches in sentences with whether/if or question wording.
+- Claims prompt v2 (headline rule, advice rule, strongest-wording preference, invented blueberry few-shot) fixed the lite model skipping the headline and advice sentences. Lite and gemini-3.6-flash both still skipped "The findings mean that coffee and tea are good for everyone's heart" (a strong overreach), which is why the lexicon exists. Judge claims quality in the Phase 3 eval.
+- profileStudy: the model returns sentence numbers for design, population, sampleSize and limitations; code keeps a field only if a cited number was shown, and keeps sampleSize only if the number appears in a cited sentence (thousands separators handled; "1.2 million" and "5%" never match). The real response is saved as `tests/fixtures/gemini/profile-coffee-response.json` with a regression test.
+- Live test (`tests/live/phase2.live.test.ts`, skipped unless `RUN_LIVE=1`): `LIVE_MAX_REQUESTS` is a hard cap (retries included), `LIVE_STAGES` picks profile and/or claims, `LIVE_CLAIMS_MODEL=lite|fallback` pins claims through the GEMINI_MODEL_MAIN override (this no longer matches the lite-tier stage config, so update it before reuse), `LIVE_OUTPUT_FILE` saves the recorder report. Run it with `node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/phase2.live.test.ts`.
 
 ## Known Issues
 
@@ -64,7 +66,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - [x] Phase 0 — Scaffold and tooling (typecheck, test, lint, build, test:e2e all green 2026-11-30)
 - [x] Phase 1 — Ingestion (F1, F2) (typecheck, unit tests, lint, build green 2026-11-30)
 - [x] Phase 1.1 — Resilient paper lookup (typecheck, 160 unit tests, lint, build green; live test passed in 6.1 s on its last run, 2026-11-30)
-- [ ] Phase 2 — Study profile, claims, quote verifier (F3, F4)
+- [x] Phase 2 — Study profile, claims, quote verifier (F3, F4) (typecheck, 348 unit tests, lint, build green; full live smoke passed 2026-11-30)
 - [ ] Phase 3 — Strength comparison + eval harness (F5, F8)
 - [ ] Phase 4 — Distortion flags, calibrated headline, results UI (F6, F7)
 - [ ] Phase 5 — Demo fixtures, polish, deploy, security pass (F9)

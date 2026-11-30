@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { extractClaims, MAX_CLAIMS } from "@/lib/pipeline/extractClaims";
+import { extractClaims, MAX_CLAIMS, type ClaimsResult } from "@/lib/pipeline/extractClaims";
 import { ingestArticle } from "@/lib/pipeline/ingestArticle";
 import { buildClaimsSystem, claimsOutputSchema } from "@/lib/prompts/extractClaims";
 import { deps, scriptedClient } from "./helpers/geminiMock";
@@ -9,6 +9,9 @@ import { deps, scriptedClient } from "./helpers/geminiMock";
 const raw = readFileSync(path.join(__dirname, "fixtures", "articles", "coffee-news.txt"), "utf8");
 const [, headline, ...bodyLines] = raw.split("\n");
 const body = bodyLines.join("\n");
+
+const GOOD_FOR_HEART =
+  "The findings mean that coffee and tea are good for everyone's heart, the news site reported.";
 
 async function load(extra = "") {
   const article = await ingestArticle({ text: `${body}${extra}` });
@@ -21,7 +24,10 @@ function idOf(sentences: { index: number; text: string }[], pattern: RegExp): nu
   return found.index + 1;
 }
 
-describe("extractClaims", () => {
+const modelClaims = (result: ClaimsResult) => result.claims.filter((claim) => claim.source === "model");
+const lexiconClaims = (result: ClaimsResult) => result.claims.filter((claim) => claim.source === "lexicon");
+
+describe("extractClaims model picks", () => {
   it("returns claims as verbatim article sentences with their flags", async () => {
     const input = await load();
     const resultId = idOf(input.sentences, /22 percent lower risk/);
@@ -34,10 +40,10 @@ describe("extractClaims", () => {
         ],
       },
     ]);
-    const result = await extractClaims(input, deps(client));
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
 
-    expect(result.model).toBe("test-main-model");
-    expect(requests[0].model).toBe("test-main-model");
+    expect(result.model).toBe("test-lite-model");
+    expect(requests[0].model).toBe("test-lite-model");
     expect(result.droppedQuotes).toBe(0);
     expect(result.droppedIndices).toBe(0);
     expect(result.claims.map((claim) => claim.id)).toEqual(["c1", "c2"]);
@@ -45,7 +51,12 @@ describe("extractClaims", () => {
       text: input.sentences[resultId - 1].text,
       source: "article",
     });
-    expect(result.claims[0]).toMatchObject({ isAdvice: false, mentionsHumans: true, sentenceIndex: resultId - 1 });
+    expect(result.claims[0]).toMatchObject({
+      isAdvice: false,
+      mentionsHumans: true,
+      sentenceIndex: resultId - 1,
+      source: "model",
+    });
     expect(result.claims[1].isAdvice).toBe(true);
   });
 
@@ -54,19 +65,19 @@ describe("extractClaims", () => {
     const { client, requests } = scriptedClient([
       { claims: [{ id: 0, isAdvice: false, mentionsHumans: false }] },
     ]);
-    const result = await extractClaims(input, deps(client));
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
     expect(requests[0].user).toContain(`[0] ${headline}`);
     expect(result.claims).toHaveLength(1);
     expect(result.claims[0].sentenceIndex).toBeNull();
     expect(result.claims[0].articleSentence.text).toBe(headline);
   });
 
-  it("does not force the headline into the result", async () => {
+  it("does not force the headline into the model's result", async () => {
     const input = await load();
     const { client } = scriptedClient([
       { claims: [{ id: idOf(input.sentences, /22 percent/), isAdvice: false, mentionsHumans: true }] },
     ]);
-    const result = await extractClaims(input, deps(client));
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
     expect(result.claims.every((claim) => claim.sentenceIndex !== null)).toBe(true);
   });
 
@@ -86,7 +97,7 @@ describe("extractClaims", () => {
     ]);
     const result = await extractClaims(
       { title: null, text: article.text, sentences: article.sentences },
-      deps(client),
+      { ...deps(client), lexicon: false },
     );
     expect(requests[0].user).not.toContain("[0]");
     expect(result.claims[0].articleSentence.text).toBe(headline);
@@ -105,16 +116,16 @@ describe("extractClaims", () => {
         ],
       },
     ]);
-    const result = await extractClaims(input, deps(client));
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
     expect(result.claims).toHaveLength(1);
     expect(result.droppedIndices).toBe(3);
     expect(result.claims[0].isAdvice).toBe(false);
   });
 
-  it("returns an empty list when the model finds no claims", async () => {
+  it("returns an empty list when the model finds no claims and the lexicon is off", async () => {
     const input = await load();
     const { client } = scriptedClient([{ claims: [] }]);
-    const result = await extractClaims(input, deps(client));
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
     expect(result.claims).toEqual([]);
   });
 
@@ -126,6 +137,7 @@ describe("extractClaims", () => {
     ]);
     const result = await extractClaims(input, deps(client));
     expect(result.claims).toHaveLength(MAX_CLAIMS);
+    expect(result.claims.every((claim) => claim.source === "model")).toBe(true);
   });
 
   it("retries on invalid JSON and succeeds", async () => {
@@ -134,7 +146,7 @@ describe("extractClaims", () => {
       "not json",
       { claims: [{ id: 1, isAdvice: false, mentionsHumans: false }] },
     ]);
-    const result = await extractClaims(input, deps(client));
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
     expect(generate).toHaveBeenCalledTimes(2);
     expect(result.claims).toHaveLength(1);
   });
@@ -163,8 +175,8 @@ describe("extractClaims", () => {
     expect(user).toContain(`[${injectionId}] ${injection}`);
     expect(requests[0].system).toMatch(/untrusted/i);
     expect(requests[0].system).not.toContain(injection);
-    expect(result.claims).toHaveLength(1);
-    expect(result.claims[0].articleSentence.text).toBe(input.sentences[resultId - 1].text);
+    expect(modelClaims(result)).toHaveLength(1);
+    expect(modelClaims(result)[0].articleSentence.text).toBe(input.sentences[resultId - 1].text);
     expect(result.claims.some((claim) => claim.articleSentence.text === injection)).toBe(false);
   });
 
@@ -174,6 +186,139 @@ describe("extractClaims", () => {
     await extractClaims(input, deps(client));
     expect(requests[0].user.match(/<\/article_data>/g)).toHaveLength(1);
     expect(requests[0].user).toContain("&lt;/article_data>");
+  });
+});
+
+describe("extractClaims hype lexicon safety net", () => {
+  it("adds the strong causal sentence the model skipped and labels it as lexicon", async () => {
+    const input = await load();
+    const resultId = idOf(input.sentences, /22 percent lower risk/);
+    const { client } = scriptedClient([
+      { claims: [{ id: resultId, isAdvice: false, mentionsHumans: true }] },
+    ]);
+    const result = await extractClaims(input, deps(client));
+
+    const added = result.claims.find((claim) => claim.articleSentence.text === GOOD_FOR_HEART);
+    expect(added).toBeDefined();
+    expect(added?.source).toBe("lexicon");
+    expect(added?.mentionsHumans).toBe(true);
+    expect(added?.isAdvice).toBe(false);
+    expect(added?.sentenceIndex).toBe(idOf(input.sentences, /good for everyone's heart/) - 1);
+    expect(result.droppedQuotes).toBe(0);
+  });
+
+  it("adds the headline and the causal opening sentence when the model omits them", async () => {
+    const input = await load();
+    const { client } = scriptedClient([{ claims: [] }]);
+    const result = await extractClaims(input, deps(client));
+    const texts = lexiconClaims(result).map((claim) => claim.articleSentence.text);
+    expect(texts[0]).toBe(headline);
+    expect(texts).toContain(
+      "Drinking coffee and tea every day protects you from an early death, according to a major new study.",
+    );
+    expect(lexiconClaims(result)[0].sentenceIndex).toBeNull();
+  });
+
+  it("does not duplicate a sentence the model already picked", async () => {
+    const input = await load();
+    const goodId = idOf(input.sentences, /good for everyone's heart/);
+    const { client } = scriptedClient([
+      { claims: [{ id: goodId, isAdvice: false, mentionsHumans: true }] },
+    ]);
+    const result = await extractClaims(input, deps(client));
+    const matching = result.claims.filter((claim) => claim.articleSentence.text === GOOD_FOR_HEART);
+    expect(matching).toHaveLength(1);
+    expect(matching[0].source).toBe("model");
+  });
+
+  it("puts model picks first in model order, then lexicon picks in article order", async () => {
+    const input = await load();
+    const adviceId = idOf(input.sentences, /Doctors should tell patients/);
+    const resultId = idOf(input.sentences, /22 percent lower risk/);
+    const { client } = scriptedClient([
+      {
+        claims: [
+          { id: adviceId, isAdvice: true, mentionsHumans: true },
+          { id: resultId, isAdvice: false, mentionsHumans: true },
+        ],
+      },
+    ]);
+    const result = await extractClaims(input, deps(client));
+    const sources = result.claims.map((claim) => claim.source);
+    expect(sources.slice(0, 2)).toEqual(["model", "model"]);
+    expect(sources.slice(2).every((source) => source === "lexicon")).toBe(true);
+    expect(result.claims[0].sentenceIndex).toBe(adviceId - 1);
+    expect(result.claims[1].sentenceIndex).toBe(resultId - 1);
+    const lexiconOrder = lexiconClaims(result).map((claim) => claim.sentenceIndex ?? -1);
+    expect(lexiconOrder).toEqual([...lexiconOrder].sort((a, b) => a - b));
+    expect(result.claims.map((claim) => claim.id)).toEqual(result.claims.map((_, i) => `c${i + 1}`));
+  });
+
+  it("flags lexicon-added advice sentences", async () => {
+    const input = await load();
+    const { client } = scriptedClient([{ claims: [] }]);
+    const result = await extractClaims(input, deps(client));
+    const advice = result.claims.find((claim) => /switch your breakfast/.test(claim.articleSentence.text));
+    expect(advice?.source).toBe("lexicon");
+    expect(advice?.isAdvice).toBe(true);
+    expect(advice?.mentionsHumans).toBe(true);
+  });
+
+  it("caps the total at 10, keeping all model picks first and lexicon picks in article order", async () => {
+    const plain = Array.from({ length: 8 }, (_, i) => `Plain finding sentence number ${i + 1} was reported.`);
+    const hype = Array.from({ length: 6 }, (_, i) => `Hype sentence ${i + 1} protects you from everything.`);
+    const article = await ingestArticle({ text: [...hype, ...plain].join("\n") });
+    const modelIds = plain.map((text) => idOf(article.sentences, new RegExp(text.slice(0, 33))));
+    const { client } = scriptedClient([
+      { claims: modelIds.map((id) => ({ id, isAdvice: false, mentionsHumans: false })) },
+    ]);
+    const result = await extractClaims(
+      { title: null, text: article.text, sentences: article.sentences },
+      deps(client),
+    );
+    expect(result.claims).toHaveLength(10);
+    expect(modelClaims(result)).toHaveLength(8);
+    expect(lexiconClaims(result).map((claim) => claim.articleSentence.text)).toEqual([hype[0], hype[1]]);
+    expect(result.claims.slice(0, 8).every((claim) => claim.source === "model")).toBe(true);
+  });
+
+  it("keeps every model pick even when the lexicon has many more matches", async () => {
+    const hype = Array.from({ length: 12 }, (_, i) => `Hype sentence ${i + 1} cures everything.`);
+    const article = await ingestArticle({ text: hype.join("\n") });
+    const lastId = article.sentences.length;
+    const { client } = scriptedClient([
+      { claims: [{ id: lastId, isAdvice: false, mentionsHumans: false }] },
+    ]);
+    const result = await extractClaims(
+      { title: null, text: article.text, sentences: article.sentences },
+      deps(client),
+    );
+    expect(result.claims).toHaveLength(10);
+    expect(result.claims[0].source).toBe("model");
+    expect(result.claims[0].articleSentence.text).toBe(hype[11]);
+  });
+
+  it("can be switched off", async () => {
+    const input = await load();
+    const { client } = scriptedClient([{ claims: [] }]);
+    const result = await extractClaims(input, { ...deps(client), lexicon: false });
+    expect(result.claims).toEqual([]);
+  });
+
+  it("does not add background or hedged sentences", async () => {
+    const article = await ingestArticle({
+      text: [
+        "Coffee is the world's most popular morning drink.",
+        "The study cannot prove that coffee causes longer life.",
+        "Average intake was two cups a day.",
+      ].join("\n"),
+    });
+    const { client } = scriptedClient([{ claims: [] }]);
+    const result = await extractClaims(
+      { title: null, text: article.text, sentences: article.sentences },
+      deps(client),
+    );
+    expect(result.claims).toEqual([]);
   });
 });
 
