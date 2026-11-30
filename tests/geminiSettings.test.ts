@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
+  GENERATION_SEED,
   GeminiError,
   generateJson,
   MODEL_SETTINGS,
@@ -42,8 +43,8 @@ function hangingClient() {
 describe("model settings", () => {
   it("keeps the thinking levels, timeouts and deadline in one config object", () => {
     expect(MODEL_SETTINGS).toEqual({
-      main: { thinkingLevel: "low", requestTimeoutMs: 45000 },
-      lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000 },
+      main: { thinkingLevel: "low", requestTimeoutMs: 45000, seed: GENERATION_SEED },
+      lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000, seed: GENERATION_SEED },
     });
     expect(STAGE_DEADLINE_MS).toBe(75000);
   });

@@ -263,3 +263,21 @@ describe("real client wiring", () => {
     expect(await client.generate({ model: "m", system: "s", user: "u", jsonSchema: {}, thinkingLevel: "low" })).toBe("");
   });
 });
+
+describe("seed wiring", () => {
+  it("passes the seed from the request to the SDK config", async () => {
+    generateContent.mockResolvedValue({ text: "{}" });
+    const client = createGeminiClient(TEST_ENV);
+    await client.generate({ model: "m", system: "s", user: "u", jsonSchema: {}, thinkingLevel: "low", seed: 42 });
+    const config = generateContent.mock.calls[0][0].config as { seed?: number };
+    expect(config.seed).toBe(42);
+  });
+
+  it("omits the seed when the request has none", async () => {
+    generateContent.mockResolvedValue({ text: "{}" });
+    const client = createGeminiClient(TEST_ENV);
+    await client.generate({ model: "m", system: "s", user: "u", jsonSchema: {}, thinkingLevel: "low" });
+    const config = generateContent.mock.calls[0][0].config as { seed?: number };
+    expect(config.seed).toBeUndefined();
+  });
+});

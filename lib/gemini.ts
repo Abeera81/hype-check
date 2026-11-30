@@ -5,10 +5,25 @@ export type ModelTier = "main" | "lite";
 
 export type ThinkingEffort = "minimal" | "low" | "medium" | "high";
 
-export const MODEL_SETTINGS: Record<ModelTier, { thinkingLevel: ThinkingEffort; requestTimeoutMs: number }> = {
-  main: { thinkingLevel: "low", requestTimeoutMs: 45000 },
-  lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000 },
+export const GENERATION_SEED = 42;
+
+export const MODEL_SETTINGS: Record<
+  ModelTier,
+  { thinkingLevel: ThinkingEffort; requestTimeoutMs: number; seed: number }
+> = {
+  main: { thinkingLevel: "low", requestTimeoutMs: 45000, seed: GENERATION_SEED },
+  lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000, seed: GENERATION_SEED },
 };
+
+const seedlessModels = new Set<string>();
+
+export function isSeedUnsupported(modelId: string): boolean {
+  return seedlessModels.has(modelId);
+}
+
+export function resetSeedSupport(): void {
+  seedlessModels.clear();
+}
 
 export type StageName =
   | "profileStudy"
@@ -65,6 +80,7 @@ export type GeminiRequest = {
   user: string;
   jsonSchema: unknown;
   thinkingLevel: ThinkingEffort;
+  seed?: number;
   signal?: AbortSignal;
 };
 
@@ -146,6 +162,7 @@ export function createGeminiClient(env: Env = process.env): GeminiClient {
           thinkingConfig: { thinkingLevel: request.thinkingLevel.toUpperCase() as ThinkingLevel },
           responseMimeType: "application/json",
           responseJsonSchema: request.jsonSchema,
+          seed: request.seed,
           abortSignal: request.signal,
         },
       });
@@ -262,14 +279,20 @@ async function attemptModel(
     if (Date.now() + delayMs >= runtime.deadlineAt) throw new StageDeadlineError();
     await runtime.sleep(delayMs);
   };
+  let current = request;
   for (;;) {
     try {
-      const text = await timedCall(runtime, request, requestTimeoutMs);
+      const text = await timedCall(runtime, current, requestTimeoutMs);
       return { ok: true, text };
     } catch (error) {
       if (error instanceof GeminiError || error instanceof StageDeadlineError) throw error;
       const { kind, status } = classify(error);
       if (kind === "fatal") {
+        if (status === 400 && current.seed !== undefined && /\bseed\b/i.test(String((error as Error).message))) {
+          seedlessModels.add(current.model);
+          current = { ...current, seed: undefined };
+          continue;
+        }
         throw new GeminiError("ai_unavailable", `Gemini rejected the request (status ${status})`, error);
       }
       if (kind === "missing_model") return { ok: false, kind, error };
@@ -308,6 +331,7 @@ async function generateAcrossChain(
         ...request,
         model: chain[index],
         thinkingLevel: overrides.thinkingLevel ?? settings.thinkingLevel,
+        seed: isSeedUnsupported(chain[index]) ? undefined : settings.seed,
       },
       index === chain.length - 1,
       overrides.requestTimeoutMs ?? settings.requestTimeoutMs,

@@ -74,6 +74,27 @@ export function runFilePath(
   return path.join(outDir, `${split}-${system}${suffix}.jsonl`);
 }
 
+export type ParsedRunFile = {
+  split: BenchmarkSplit;
+  system: EvalSystemName;
+  modelKey: string;
+  tag: string;
+};
+
+const RUN_FILE_PATTERN =
+  /^(train|test)-(majority|zeroshot|hype)(?:-(lite|fallback))?(?:-([a-z0-9]+(?:-[a-z0-9]+)*))?\.jsonl$/;
+
+export function parseRunFileName(name: string): ParsedRunFile | null {
+  const match = RUN_FILE_PATTERN.exec(name);
+  if (!match) return null;
+  return {
+    split: match[1] as BenchmarkSplit,
+    system: match[2] as EvalSystemName,
+    modelKey: match[3] ?? "lite",
+    tag: match[4] ?? "v1",
+  };
+}
+
 function chunk<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let start = 0; start < items.length; start += size) chunks.push(items.slice(start, start + size));

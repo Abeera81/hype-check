@@ -160,13 +160,13 @@ function renderClasses(classes: ClassMetrics<EvalLabel>[]): string[] {
 
 export type RenderMeta = { date: string; tuningLog?: string };
 
-function renderComparison(summaries: GroupSummary[]): string[] {
+function renderComparison(summaries: GroupSummary[], level: string): string[] {
   const lines: string[] = [];
   const keys = [...new Set(summaries.map((summary) => `${summary.split}:${summary.modelKey}`))];
   for (const key of keys) {
     const group = summaries.filter((summary) => `${summary.split}:${summary.modelKey}` === key);
     if (group.length < 2) continue;
-    lines.push(`## Run comparison: ${group[0].split} split, model ${group[0].modelKey}`, "");
+    lines.push(`${level} Run comparison: ${group[0].split} split, model ${group[0].modelKey}`, "");
     lines.push(
       "| Run | System | n | Accuracy | Macro-F1 | matches recall | exaggerates recall | downplays recall |",
       "|---|---|---:|---:|---:|---:|---:|---:|",
@@ -184,76 +184,95 @@ function renderComparison(summaries: GroupSummary[]): string[] {
   return lines;
 }
 
+function renderGroup(summary: GroupSummary, level: string): string[] {
+  const lines: string[] = [];
+  const inner = `${level}#`;
+  lines.push(`${level} ${summary.split} split, model ${summary.modelKey}, run ${summary.tag}`, "");
+  lines.push(`- Rows evaluated by every listed system: **${summary.n}**`);
+  lines.push(`- Model IDs: ${summary.modelIds.length > 0 ? summary.modelIds.map((id) => `\`${id}\``).join(", ") : "none"}`);
+  lines.push(`- Systems with a model call: ${summary.limitedBy}`, "");
+  lines.push("| System | n | Accuracy | Macro-F1 | No label |", "|---|---:|---:|---:|---:|");
+  for (const system of summary.systems) {
+    lines.push(
+      `| ${SYSTEM_NAMES[system.system]} | ${system.n} | ${percent(system.accuracy)} | ${fixed(system.macroF1)} | ${system.none} |`,
+    );
+  }
+  lines.push("");
+  for (const system of summary.systems) {
+    lines.push(...renderConfusion(system.confusion, `${SYSTEM_NAMES[system.system]}: 3-way label`));
+    lines.push(...renderClasses(system.classes));
+  }
+  if (summary.strengths.length > 0) {
+    lines.push(`${inner} Strength rating (Hype Check, 4-way)`, "");
+    lines.push("| Sentence | n | Accuracy | Macro-F1 |", "|---|---:|---:|---:|");
+    for (const strength of summary.strengths) {
+      const name = strength.side === "press" ? "press_release_strength" : "abstract_strength";
+      lines.push(`| ${name} | ${strength.n} | ${percent(strength.accuracy)} | ${fixed(strength.macroF1)} |`);
+    }
+    lines.push("");
+    for (const strength of summary.strengths) {
+      lines.push(
+        ...renderConfusion(
+          strength.confusion,
+          strength.side === "press" ? "press_release_strength" : "abstract_strength",
+        ),
+      );
+    }
+  }
+  return lines;
+}
+
 export function renderResults(summaries: GroupSummary[], meta: RenderMeta): string {
   const lines: string[] = [
     "# Benchmark results",
     "",
     `Generated ${meta.date} by \`npm run eval:results\` from \`eval/runs/*.jsonl\`.`,
     "",
-    "Benchmark: copenlu/scientific-exaggeration-detection (GPL-3.0). The data is never committed; this file holds aggregates only. The benchmark label `same` is reported as `matches`.",
+    "Benchmark: copenlu/scientific-exaggeration-detection (GPL-3.0). The data is never committed; this file holds aggregates only. The benchmark label \`same\` is reported as \`matches\`.",
     "",
   ];
+
+  const test = summaries.filter((summary) => summary.split === "test");
+  const development = summaries.filter((summary) => summary.split === "train");
 
   if (summaries.length === 0) {
     lines.push("No evaluation runs found yet.", "");
   }
 
-  lines.push(...renderComparison(summaries));
-
-  if (summaries.some((summary) => summary.split === "train" && summary.tag !== "v1")) {
+  lines.push("## Headline results: test split (held-out)", "");
+  if (test.length > 0) {
     lines.push(
-      "The train split is a development set. Runs after v1 were produced after the rubric was revised using errors read from the train split, so their train numbers are development numbers, not held-out results.",
+      "The test split is held out: it is run once per final configuration and was never used to write or tune a prompt or rubric. These are the numbers to quote.",
       "",
     );
+    lines.push(...renderComparison(test, "###"));
+    for (const summary of test) lines.push(...renderGroup(summary, "###"));
+  } else {
+    lines.push("The test split has not been run yet.", "");
   }
 
-  for (const summary of summaries) {
-    const role = summary.split === "train" ? "development set" : "held-out";
-    lines.push(`## ${summary.split} split (${role}), model ${summary.modelKey}, run ${summary.tag}`, "");
-    lines.push(`- Rows evaluated by every listed system: **${summary.n}**`);
-    lines.push(`- Model IDs: ${summary.modelIds.length > 0 ? summary.modelIds.map((id) => `\`${id}\``).join(", ") : "none"}`);
-    lines.push(`- Systems with a model call: ${summary.limitedBy}`, "");
-    lines.push("| System | n | Accuracy | Macro-F1 | No label |", "|---|---:|---:|---:|---:|");
-    for (const system of summary.systems) {
-      lines.push(
-        `| ${SYSTEM_NAMES[system.system]} | ${system.n} | ${percent(system.accuracy)} | ${fixed(system.macroF1)} | ${system.none} |`,
-      );
-    }
-    lines.push("");
-    for (const system of summary.systems) {
-      lines.push(...renderConfusion(system.confusion, `${SYSTEM_NAMES[system.system]}: 3-way label`));
-      lines.push(...renderClasses(system.classes));
-    }
-    if (summary.strengths.length > 0) {
-      lines.push("### Strength rating (Hype Check, 4-way)", "");
-      lines.push("| Sentence | n | Accuracy | Macro-F1 |", "|---|---:|---:|---:|");
-      for (const strength of summary.strengths) {
-        const name = strength.side === "press" ? "press_release_strength" : "abstract_strength";
-        lines.push(`| ${name} | ${strength.n} | ${percent(strength.accuracy)} | ${fixed(strength.macroF1)} |`);
-      }
-      lines.push("");
-      for (const strength of summary.strengths) {
-        lines.push(
-          ...renderConfusion(
-            strength.confusion,
-            `${strength.side === "press" ? "press_release_strength" : "abstract_strength"}`,
-          ),
-        );
-      }
-    }
+  if (development.length > 0) {
+    lines.push("## Development results: train split (used for tuning)", "");
+    lines.push(
+      "The train split was used to write and tune the rating rubric (see the tuning log below). These are development numbers and are optimistic; they are kept for the before and after of the tuning pass and for comparison, not as evidence of held-out performance.",
+      "",
+    );
+    lines.push(...renderComparison(development, "###"));
+    for (const summary of development) lines.push(...renderGroup(summary, "###"));
   }
 
   if (meta.tuningLog && meta.tuningLog.trim() !== "") {
-    lines.push("## Tuning log", "", meta.tuningLog.trim(), "");
+    lines.push("## Tuning log and frozen configuration", "", meta.tuningLog.trim(), "");
   }
 
   lines.push(
     "## Limitations",
     "",
-    "- Macro-F1 averages the F1 of each label with zero for a label that is never predicted or never present. \"No label\" counts rows where a system produced no usable label; they count as wrong.",
-    "- Small samples: with n of 100 or fewer, one row moves accuracy by a point or more. No confidence intervals are reported; treat differences of a few points as noise.",
-    "- Train-split numbers are development numbers: any prompt or rubric tuning uses the train split only, so they become optimistic as soon as tuning starts. The prompts behind a given table must be recorded in MEMORY.md. The test split is run once per final configuration and never used for tuning.",
-    "- One model, one run, temperature not set (Gemini 3.x thinking levels are used instead), so results can shift between runs and model versions.",
+    "- Single model: every Hype Check and zero-shot number comes from one small, fast model with minimal thinking (the model IDs are listed with each table). Larger models may behave differently, and the zero-shot baseline may gain more from a larger model than Hype Check does.",
+    "- Sample size: the test split has 563 rows and the train split 100. One row moves the 100-row accuracy by a full point. No confidence intervals are reported, so treat differences of a few points as noise.",
+    "- Train-tuned rubric: the Hype Check rating rubric was tuned in one pass on errors read from the train split. The zero-shot prompt was written once and never tuned. That asymmetry favors Hype Check, and the train numbers for Hype Check are optimistic. The test split was not used for tuning.",
+    "- Non-determinism: a fixed generation seed is sent, but the API does not guarantee identical output, and thinking is enabled at a minimal level, so a rerun can change a few rows. Each configuration was run once.",
+    "- Macro-F1 averages the F1 of each label, counting zero for a label that is never predicted or never present. \"No label\" counts rows where a system produced no usable label; they count as wrong.",
     "- The benchmark pairs a press-release conclusion with an abstract conclusion, so it measures strength comparison only, not claim extraction, evidence pairing or quote verification.",
     "- The zero-shot system sees both sentences together; Hype Check rates each sentence separately and compares in code.",
     "",

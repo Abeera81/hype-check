@@ -53,6 +53,7 @@ export type PairResult = {
   pairs: PairedClaim[];
   droppedIndices: number;
   droppedQuotes: number;
+  reasked: number;
   model: string | null;
 };
 
@@ -142,32 +143,47 @@ export async function pairEvidence(
   const chosen = new Map<number, number | null>();
   let model: string | null = null;
   let droppedIndices = 0;
+  let reasked = 0;
 
-  if (prompted.length > 0) {
+  const ask = async (batch: PromptPairClaim[]): Promise<number[]> => {
     const result = await generateJson({
       model: STAGE_TIERS.pairEvidence,
       stage: "pairEvidence",
       system: buildPairSystem(),
-      user: buildPairUser(prompted),
+      user: buildPairUser(batch),
       schema: pairOutputSchema,
       deps: geminiDeps,
     });
     model = result.modelId;
     const allowed = new Map(
-      prompted.map((claim) => [claim.claim, new Set(claim.candidates.map((candidate) => candidate.id))]),
+      batch.map((claim) => [claim.claim, new Set(claim.candidates.map((candidate) => candidate.id))]),
     );
+    const invalid: number[] = [];
+    const answered = new Set<number>();
     for (const pair of result.data.pairs) {
       const candidateIds = allowed.get(pair.claim);
-      if (!candidateIds || chosen.has(pair.claim)) {
+      if (!candidateIds || answered.has(pair.claim) || chosen.has(pair.claim)) {
         droppedIndices += 1;
         continue;
       }
+      answered.add(pair.claim);
       if (pair.best !== null && !candidateIds.has(pair.best)) {
         droppedIndices += 1;
-        chosen.set(pair.claim, null);
+        invalid.push(pair.claim);
         continue;
       }
       chosen.set(pair.claim, pair.best);
+    }
+    return invalid;
+  };
+
+  if (prompted.length > 0) {
+    const invalid = await ask(prompted);
+    if (invalid.length > 0) {
+      const retry = prompted.filter((claim) => invalid.includes(claim.claim));
+      reasked = retry.length;
+      const stillInvalid = await ask(retry);
+      for (const claim of stillInvalid) chosen.set(claim, null);
     }
   }
 
@@ -195,5 +211,5 @@ export async function pairEvidence(
     };
   });
 
-  return { pairs, droppedIndices, droppedQuotes: verified.droppedCount, model };
+  return { pairs, droppedIndices, droppedQuotes: verified.droppedCount, reasked, model };
 }

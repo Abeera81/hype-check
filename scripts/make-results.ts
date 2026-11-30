@@ -2,12 +2,11 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { BenchmarkSplit } from "@/lib/eval/benchmark";
 import { renderResults, summarizeGroup, type RecordGroup } from "@/lib/eval/results";
-import { readRecords, type EvalRecord } from "@/lib/eval/runner";
+import { parseRunFileName, readRecords, type EvalRecord } from "@/lib/eval/runner";
 
 const RUNS_DIR = "eval/runs";
 const OUT_FILE = "eval/RESULTS.md";
 const TUNING_LOG = "eval/tuning-log.md";
-const FILE_PATTERN = /^(train|test)-(majority|zeroshot|hype)(?:-(lite|fallback))?(?:-([a-z0-9]+))?\.jsonl$/;
 const BASE_TAG = "v1";
 
 function main() {
@@ -15,17 +14,14 @@ function main() {
   const tagged = new Map<string, RecordGroup>();
 
   for (const name of readdirSync(RUNS_DIR).sort()) {
-    const match = FILE_PATTERN.exec(name);
-    if (!match) continue;
-    const split = match[1] as BenchmarkSplit;
-    const system = match[2];
+    const parsed = parseRunFileName(name);
+    if (!parsed) continue;
+    const { split, system, modelKey, tag } = parsed;
     const records = readRecords(path.join(RUNS_DIR, name));
     if (system === "majority") {
       majorityBySplit.set(split, records);
       continue;
     }
-    const modelKey = match[3] ?? "lite";
-    const tag = match[4] ?? BASE_TAG;
     const key = `${split}:${modelKey}:${tag}`;
     const group = tagged.get(key) ?? { split, modelKey, tag, records: [] };
     group.records.push(...records);

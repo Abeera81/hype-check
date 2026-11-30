@@ -17,6 +17,7 @@ import {
   appendRecord,
   doneIds,
   parseRecords,
+  parseRunFileName,
   readRecords,
   runFilePath,
   runHype,
@@ -544,14 +545,19 @@ describe("results", () => {
     const markdown = renderResults([summary], { date: "2026-11-30" });
     expect(markdown).toContain("# Benchmark results");
     expect(markdown).toContain("2026-11-30");
-    expect(markdown).toContain("## train split (development set), model lite, run v1");
+    expect(markdown).toContain("### train split, model lite, run v1");
+    expect(markdown).toContain("## Development results: train split (used for tuning)");
+    expect(markdown).toContain("## Headline results: test split (held-out)");
+    expect(markdown).toContain("The test split has not been run yet.");
     expect(markdown).toContain("`model-x`");
     expect(markdown).toContain("| Majority class | 6 | 33.3% | ");
     expect(markdown).toContain("| Hype Check (rate, then compare in code) | 6 | 100.0% | 1.000 |");
     expect(markdown).toContain("rows gold, columns predicted");
     expect(markdown).toContain("press_release_strength");
     expect(markdown).toContain("## Limitations");
-    expect(markdown).toContain("uses the train split only");
+    expect(markdown).toContain("Train-tuned rubric");
+    expect(markdown).toContain("Non-determinism");
+    expect(markdown).toContain("Single model");
     expect(markdown).toContain("GPL-3.0");
   });
 
@@ -620,25 +626,98 @@ describe("tagged runs in the results report", () => {
 
   it("renders a before and after comparison with per-label recall", () => {
     const markdown = renderResults([v1, v2], { date: "2026-11-30" });
-    expect(markdown).toContain("## Run comparison: train split, model lite");
+    expect(markdown).toContain("### Run comparison: train split, model lite");
     expect(markdown).toContain("| v1 | Hype Check | 4 | 25.0% |");
     expect(markdown).toContain("| v2 | Hype Check | 4 | 100.0% | 1.000 | 1.000 | 1.000 | 1.000 |");
-    expect(markdown).toContain("## train split (development set), model lite, run v2");
+    expect(markdown).toContain("### train split, model lite, run v2");
   });
 
-  it("states that train was used for tuning once there is a run after v1", () => {
-    const withTuning = renderResults([v1, v2], { date: "2026-11-30" });
-    expect(withTuning).toContain("The train split is a development set.");
-    expect(withTuning).toContain("errors read from the train split");
-    const baselineOnly = renderResults([v1], { date: "2026-11-30" });
-    expect(baselineOnly).not.toContain("Run comparison");
-    expect(baselineOnly).not.toContain("errors read from the train split");
+  it("labels train as the tuning set and says so even for the baseline run", () => {
+    for (const summaries of [[v1], [v1, v2]]) {
+      const markdown = renderResults(summaries, { date: "2026-11-30" });
+      expect(markdown).toContain("## Development results: train split (used for tuning)");
+      expect(markdown).toContain("These are development numbers and are optimistic");
+    }
+    expect(renderResults([v1], { date: "2026-11-30" })).not.toContain("Run comparison");
   });
 
   it("includes the hand-written tuning log when there is one", () => {
     const markdown = renderResults([v1, v2], { date: "2026-11-30", tuningLog: "v2 kept: macro-F1 improved." });
-    expect(markdown).toContain("## Tuning log");
+    expect(markdown).toContain("## Tuning log and frozen configuration");
     expect(markdown).toContain("v2 kept: macro-F1 improved.");
-    expect(renderResults([v1], { date: "2026-11-30" })).not.toContain("## Tuning log");
+    expect(renderResults([v1], { date: "2026-11-30" })).not.toContain("## Tuning log and frozen configuration");
+  });
+});
+
+describe("test-split results come first", () => {
+  const testRecords: EvalRecord[] = ["matches", "exaggerates"].flatMap((label, index) =>
+    (["majority", "hype"] as const).map((system) => ({
+      system,
+      split: "test" as const,
+      id: `test-${index}`,
+      model: system === "majority" ? "none" : "model-t",
+      gold: { label: label as EvalLabel, pressStrength: 2 as const, abstractStrength: 2 as const },
+      predicted: { label: label as EvalLabel, pressStrength: 2 as const, abstractStrength: 2 as const },
+      at: "2026-11-30T00:00:00.000Z",
+    })),
+  );
+  const testSummary = summarizeGroup({ split: "test", modelKey: "lite", tag: "v2-test", records: testRecords });
+  const trainSummary = summarizeGroup({
+    split: "train",
+    modelKey: "lite",
+    tag: "v1",
+    records: testRecords.map((record) => ({ ...record, split: "train" as const, id: record.id.replace("test", "train") })),
+  });
+
+  it("puts the held-out test section before the development section and the limitations last", () => {
+    const markdown = renderResults([trainSummary, testSummary], { date: "2026-11-30", tuningLog: "Frozen on 2026-11-30." });
+    const headline = markdown.indexOf("## Headline results: test split (held-out)");
+    const development = markdown.indexOf("## Development results: train split (used for tuning)");
+    const log = markdown.indexOf("## Tuning log and frozen configuration");
+    const limitations = markdown.indexOf("## Limitations");
+    expect(headline).toBeGreaterThan(-1);
+    expect(headline).toBeLessThan(development);
+    expect(development).toBeLessThan(log);
+    expect(log).toBeLessThan(limitations);
+    expect(markdown).toContain("### test split, model lite, run v2-test");
+    expect(markdown).toContain("These are the numbers to quote");
+    expect(markdown).not.toContain("The test split has not been run yet.");
+  });
+
+  it("lists the limitations the owner asked for", () => {
+    const markdown = renderResults([testSummary], { date: "2026-11-30" });
+    for (const phrase of ["Single model", "Sample size", "Train-tuned rubric", "Non-determinism", "never tuned"]) {
+      expect(markdown).toContain(phrase);
+    }
+  });
+});
+
+describe("run file names", () => {
+  it("parses tagged and untagged files, including hyphenated tags", () => {
+    expect(parseRunFileName("train-hype-lite.jsonl")).toEqual({ split: "train", system: "hype", modelKey: "lite", tag: "v1" });
+    expect(parseRunFileName("train-hype-lite-v2.jsonl")).toEqual({ split: "train", system: "hype", modelKey: "lite", tag: "v2" });
+    expect(parseRunFileName("test-zeroshot-lite-v2-test.jsonl")).toEqual({
+      split: "test",
+      system: "zeroshot",
+      modelKey: "lite",
+      tag: "v2-test",
+    });
+    expect(parseRunFileName("test-majority.jsonl")).toEqual({ split: "test", system: "majority", modelKey: "lite", tag: "v1" });
+    expect(parseRunFileName("notes.txt")).toBeNull();
+    expect(parseRunFileName("dev-hype-lite.jsonl")).toBeNull();
+  });
+
+  it("round-trips through runFilePath", () => {
+    for (const tag of ["v1", "v2", "v2-test"]) {
+      const file = path.basename(runFilePath("runs", "test", "hype", "lite", tag));
+      expect(parseRunFileName(file)).toMatchObject({ split: "test", system: "hype", modelKey: "lite", tag });
+    }
+  });
+
+  it("accepts hyphenated tags on the command line and rejects malformed ones", () => {
+    expect(parseEvalArgs(["--tag", "v2-test"]).tag).toBe("v2-test");
+    expect(() => parseEvalArgs(["--tag", "-v2"])).toThrow(/--tag/);
+    expect(() => parseEvalArgs(["--tag", "v2-"])).toThrow(/--tag/);
+    expect(() => parseEvalArgs(["--tag", "v2--test"])).toThrow(/--tag/);
   });
 });

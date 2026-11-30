@@ -102,11 +102,13 @@ describe("pairEvidence", () => {
           { claim: 1, best: 2 },
         ],
       },
+      { pairs: [{ claim: 0, best: null }] },
     ]);
     const result = await pairEvidence(claims, paper, deps(client));
     expect(result.pairs[0].paperSentence).toBeNull();
     expect(result.pairs[1].paperSentence?.index).toBe(2);
     expect(result.droppedIndices).toBe(1);
+    expect(result.reasked).toBe(1);
   });
 
   it("drops an index that exists in the paper but was not a candidate for that claim", async () => {
@@ -117,11 +119,18 @@ describe("pairEvidence", () => {
           { claim: 1, best: 4 },
         ],
       },
+      {
+        pairs: [
+          { claim: 0, best: null },
+          { claim: 1, best: null },
+        ],
+      },
     ]);
     const result = await pairEvidence(claims, paper, deps(client));
     expect(result.pairs[0].paperSentence).toBeNull();
     expect(result.pairs[1].paperSentence).toBeNull();
     expect(result.droppedIndices).toBe(2);
+    expect(result.reasked).toBe(2);
   });
 
   it("ignores claim numbers it never asked about and repeated answers", async () => {

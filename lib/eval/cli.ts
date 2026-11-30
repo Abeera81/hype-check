@@ -59,7 +59,7 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
         args.resume = true;
         break;
       case "--tag":
-        if (!value || !/^[a-z0-9]+$/.test(value)) throw new Error("--tag must be lowercase letters and digits");
+        if (!value || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) throw new Error("--tag must be lowercase letters and digits, optionally joined by single hyphens");
         args.tag = value;
         position += 1;
         break;

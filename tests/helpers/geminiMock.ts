@@ -28,6 +28,10 @@ export function httpError(status: number): Error & { status: number } {
   return Object.assign(new Error(`HTTP ${status}`), { status });
 }
 
+export function apiError(status: number, message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
+}
+
 export const noSleep = async () => undefined;
 
 export function deps(client: GeminiClient, sleep: (ms: number) => Promise<void> = noSleep) {
