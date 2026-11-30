@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalize, splitSentences } from "@/lib/text";
+import { containsInteger, extractIntegers, normalize, splitSentences } from "@/lib/text";
 
 const texts = (input: string) => splitSentences(input).map((sentence) => sentence.text);
 
@@ -135,5 +135,54 @@ describe("splitSentences", () => {
 
   it("returns nothing for empty input", () => {
     expect(splitSentences("  \n\n ")).toEqual([]);
+  });
+});
+
+describe("extractIntegers and containsInteger", () => {
+  it.each([
+    "498,201",
+    "498 201",
+    "498201",
+    "498.201",
+    "498 201",
+    "498 201",
+    "498 201",
+  ])("reads %s as 498201", (written) => {
+    expect(containsInteger(`The cohort had ${written} participants.`, 498201)).toBe(true);
+  });
+
+  it("finds a number inside parentheses and at sentence end", () => {
+    expect(containsInteger("Participants (n = 13,757) were followed.", 13757)).toBe(true);
+    expect(containsInteger("We enrolled 500.", 500)).toBe(true);
+  });
+
+  it("does not split a grouped number into its parts", () => {
+    const numbers = extractIntegers("There were 13,757 people.");
+    expect(numbers.has(13757)).toBe(true);
+    expect(numbers.has(13)).toBe(false);
+    expect(numbers.has(757)).toBe(false);
+  });
+
+  it("reads separate numbers that are not grouped", () => {
+    const numbers = extractIntegers("Ages 37 and 73 in 2006-2010, n=40.");
+    for (const value of [37, 73, 2006, 2010, 40]) expect(numbers.has(value)).toBe(true);
+  });
+
+  it("does not parse word forms or magnitudes", () => {
+    expect(containsInteger("It included 1.2 million participants.", 1200000)).toBe(false);
+    expect(containsInteger("It included 1.2 million participants.", 1)).toBe(false);
+    expect(containsInteger("It included 5 million participants.", 5)).toBe(false);
+    expect(containsInteger("It included 5 million participants.", 5000000)).toBe(false);
+    expect(containsInteger("It included half a million participants.", 500000)).toBe(false);
+  });
+
+  it("does not treat decimals or percentages as integers", () => {
+    expect(containsInteger("The ratio was 0.5.", 5)).toBe(false);
+    expect(containsInteger("The ratio was 0.5.", 0)).toBe(false);
+    expect(containsInteger("About 50% dropped out.", 50)).toBe(false);
+  });
+
+  it("returns an empty set when there are no digits", () => {
+    expect(extractIntegers("no numbers here").size).toBe(0);
   });
 });

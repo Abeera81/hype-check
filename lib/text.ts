@@ -16,6 +16,31 @@ export function normalize(text: string): string {
     .trim();
 }
 
+const NUMBER_RUN = /\d[\d.,    ]*\d|\d/g;
+const GROUPED_NUMBER = /^\d{1,3}(?:[.,    ]\d{3})+$/;
+const MAGNITUDE_WORD = /^\s*(?:million|billion|trillion|thousand|hundred|k\b)/i;
+
+export function extractIntegers(text: string): Set<number> {
+  const found = new Set<number>();
+  for (const run of text.matchAll(NUMBER_RUN)) {
+    const token = run[0];
+    const after = text.slice(run.index + token.length);
+    if (after.startsWith("%") || MAGNITUDE_WORD.test(after)) continue;
+    if (GROUPED_NUMBER.test(token)) {
+      found.add(Number(token.replace(/\D/g, "")));
+      continue;
+    }
+    for (const piece of token.split(/[,    ]/)) {
+      if (/^\d+$/.test(piece)) found.add(Number(piece));
+    }
+  }
+  return found;
+}
+
+export function containsInteger(text: string, value: number): boolean {
+  return extractIntegers(text).has(value);
+}
+
 const GENERAL_ABBREVIATIONS = new Set([
   "e.g",
   "i.e",

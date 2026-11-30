@@ -258,7 +258,7 @@ function capSections(sections: PaperSections): { sections: PaperSections; trunca
   return { sections: capped, truncated };
 }
 
-function sentencesFor(sections: PaperSections): PaperSentence[] {
+export function sentencesFromSections(sections: PaperSections): PaperSentence[] {
   const sentences: PaperSentence[] = [];
   for (const name of SECTION_ORDER) {
     const text = sections[name];
@@ -285,7 +285,7 @@ function assemble(
   if (Object.keys(sections).length === 0) {
     throw new ResolvePaperError("no_text", "The paper has no usable text", candidates);
   }
-  return { ...base, sections, sentences: sentencesFor(sections), truncated };
+  return { ...base, sections, sentences: sentencesFromSections(sections), truncated };
 }
 
 function resolvePasted(input: ResolveInput, candidates: PaperIdentifier[]): ResolvedPaper {
