@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 1.1 (resilient paper lookup) complete, committed locally, not pushed
-- Current phase: 1 of 7 done plus 1.1; next is Phase 2 — Study profile, claims, quote verifier (F3, F4), TechDesign §10
-- Next step: propose Phase 2 plan (lib/gemini.ts, prompts, profileStudy, extractClaims, verifyQuotes), wait for approval
-- Blocked by: none
+- Current task: Phase 2 implemented offline (commit cacd35a is wip); live smoke only half passed
+- Current phase: 2 of 7 in progress (Gemini client, prompts, profileStudy, extractClaims, verifyQuotes)
+- Next step: get one clean live run of extractClaims (`RUN_LIVE=1 LIVE_STAGES=claims LIVE_MAX_REQUESTS=2 LIVE_OUTPUT_FILE=eval/runs/phase2-live.json node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/phase2.live.test.ts`), then commit "Phase 2: live smoke passing"
+- Blocked by: the main model (GEMINI_MODEL_MAIN) returned HTTP 503 "high demand" on 3 of 3 live requests; the 6-request live budget for 2026-11-30 is spent
 
 ## Decisions
 
@@ -42,6 +42,13 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - `lib/xml.ts` holds shared XML helpers (parser has `htmlEntities: true`; without it numeric references like `&#xa0;` stay undecoded and would corrupt quote text). `lib/pubmed.ts` parses esearch and PubMed article XML.
 - Fixtures in `tests/fixtures/europepmc/`: two OA searches (BMC Medicine coffee/tea, CC BY 4.0, plus a nutrition paper), one closed paper search, and the coffee paper's fullTextXML (PMC9673438).
 - `tests/resolve.network.test.ts` runs only with `RUN_NETWORK=1`.
+
+## Phase 2 Notes
+
+- Live result 2026-11-30: profileStudy on the lite model worked first try (1.9 s, valid JSON, schema accepted); the exact response is saved as `tests/fixtures/gemini/profile-coffee-response.json` with a regression test. extractClaims on the main model got 503 UNAVAILABLE ("This model is currently experiencing high demand") on every request (after 14.8 s, 3.2 s, 3.9 s). Not a 429 and not a schema problem.
+- The live test (`tests/live/phase2.live.test.ts`) is skipped unless `RUN_LIVE=1`; `LIVE_MAX_REQUESTS` caps total requests (retries included), `LIVE_STAGES` picks `profile`, `claims` or both, and a recorder writes per-request model, status, duration and raw response to `LIVE_OUTPUT_FILE`.
+- Sentence numbering: paper prompts use the original `PaperSentence.index`; article prompts use `sentence.index + 1`, with id 0 reserved for a title that is not already a body sentence.
+- Gemini client has no per-request timeout yet. A 503 can take about 15 s, and with 3 retries a stage could wait over a minute before failing.
 
 ## Known Issues
 

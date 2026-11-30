@@ -90,57 +90,57 @@ describe.skipIf(process.env.RUN_LIVE !== "1")("Phase 2 live smoke (real Gemini A
     const [, title, ...bodyLines] = articleRaw.split("\n");
     const article = await ingestArticle({ text: bodyLines.join("\n") });
 
-    let profile: Awaited<ReturnType<typeof profileStudy>>;
-    let claims: Awaited<ReturnType<typeof extractClaims>>;
-    let profileMs = 0;
-    let claimsMs = 0;
-    try {
-      const profileStart = performance.now();
-      profile = await profileStudy({ sections, sentences }, deps);
-      profileMs = Math.round(performance.now() - profileStart);
+    const stages = (process.env.LIVE_STAGES ?? "profile,claims").split(",").map((stage) => stage.trim());
+    const report: Record<string, unknown> = {};
+    const flush = (extra: Record<string, unknown> = {}) =>
+      saveReport({ requestsMade: state.requests, records: state.records, ...report, ...extra });
 
-      const claimsStart = performance.now();
-      claims = await extractClaims({ title, text: article.text, sentences: article.sentences }, deps);
-      claimsMs = Math.round(performance.now() - claimsStart);
+    try {
+      if (stages.includes("profile")) {
+        const startedAt = performance.now();
+        const profile = await profileStudy({ sections, sentences }, deps);
+        report.profileStudy = {
+          model: profile.model,
+          durationMs: Math.round(performance.now() - startedAt),
+          droppedQuotes: profile.droppedQuotes,
+          profile: profile.profile,
+        };
+        flush();
+        const check = verifyQuotes(profile.profile.evidence, { paper: sections });
+        expect(check.droppedCount).toBe(0);
+      }
+
+      if (stages.includes("claims")) {
+        const startedAt = performance.now();
+        const claims = await extractClaims(
+          { title, text: article.text, sentences: article.sentences },
+          deps,
+        );
+        report.extractClaims = {
+          model: claims.model,
+          durationMs: Math.round(performance.now() - startedAt),
+          droppedQuotes: claims.droppedQuotes,
+          droppedIndices: claims.droppedIndices,
+          articleTitle: title,
+          claims: claims.claims,
+        };
+        flush();
+        const check = verifyQuotes(
+          claims.claims.map((claim) => claim.articleSentence),
+          { article: `${title}\n${article.text}` },
+        );
+        expect(check.droppedCount).toBe(0);
+        expect(claims.claims.length).toBeGreaterThan(0);
+      }
     } catch (error) {
-      saveReport({
+      flush({
         failed: true,
         errorCode: (error as { code?: unknown }).code,
         errorMessage: String((error as Error).message).slice(0, 300),
-        requestsMade: state.requests,
-        records: state.records,
       });
       throw error;
     }
 
-    const report = {
-      requestsMade: state.requests,
-      records: state.records,
-      profileStudy: {
-        model: profile.model,
-        durationMs: profileMs,
-        droppedQuotes: profile.droppedQuotes,
-        profile: profile.profile,
-      },
-      extractClaims: {
-        model: claims.model,
-        durationMs: claimsMs,
-        droppedQuotes: claims.droppedQuotes,
-        droppedIndices: claims.droppedIndices,
-        articleTitle: title,
-        claims: claims.claims,
-      },
-    };
-    saveReport(report);
-
     expect(state.requests).toBeLessThanOrEqual(MAX_LIVE_REQUESTS);
-    const profileCheck = verifyQuotes(profile.profile.evidence, { paper: sections });
-    expect(profileCheck.droppedCount).toBe(0);
-    const claimCheck = verifyQuotes(
-      claims.claims.map((claim) => claim.articleSentence),
-      { article: `${title}\n${article.text}` },
-    );
-    expect(claimCheck.droppedCount).toBe(0);
-    expect(claims.claims.length).toBeGreaterThan(0);
   }, 180000);
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseJats } from "@/lib/jats";
 import {
@@ -283,5 +285,26 @@ describe("selectSentencesWithinBudget", () => {
     expect(chosen.some((sentence) => sentence.section === "abstract")).toBe(true);
     expect(chosen.some((sentence) => sentence.section === "methods")).toBe(true);
     expect(chosen.some((sentence) => sentence.section === "results")).toBe(true);
+  });
+});
+
+describe("profileStudy with a real Gemini response", () => {
+  it("accepts the exact response recorded from the live API for the coffee paper", async () => {
+    const recorded = readFileSync(
+      path.join(__dirname, "fixtures", "gemini", "profile-coffee-response.json"),
+      "utf8",
+    );
+    const { client, requests } = scriptedClient([recorded]);
+    const result = await profileStudy({ sections, sentences }, deps(client));
+
+    expect(result.profile.design).toBe("observational");
+    expect(result.profile.population).toBe("humans");
+    expect(result.profile.sampleSize).toBe(498158);
+    expect(result.droppedQuotes).toBe(0);
+    expect(result.profile.limitations).toEqual([166, 167, 168, 169].map((index) => sentences[index].text));
+    expect(requests).toHaveLength(1);
+    for (const index of [3, 166, 167, 168, 169]) {
+      expect(requests[0].user).toContain(`[${index}] `);
+    }
   });
 });
