@@ -126,6 +126,13 @@ describe("parseJats section classification", () => {
     expect(parsed.sections.results).toBe("See text here.");
   });
 
+  it("decodes numeric character references and named entities in text", () => {
+    const parsed = parseJats(
+      wrap(`<sec><title>Results</title><p>n&#xa0;=&#xa0;40, p &#x2264; 0.05 &amp; HR &#8201;0.5&nbsp;units.</p></sec>`),
+    );
+    expect(parsed.sections.results).toBe("n = 40, p ≤ 0.05 & HR 0.5 units.");
+  });
+
   it("returns empty sections for a document with no body text", () => {
     expect(parseJats(wrap("")).sections).toEqual({});
   });

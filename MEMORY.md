@@ -4,8 +4,8 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 1 complete (committed locally, not pushed)
-- Current phase: 1 of 7 done; next is Phase 2 — Study profile, claims, quote verifier (F3, F4), TechDesign §10
+- Current task: Phase 1.1 (resilient paper lookup) complete, committed locally, not pushed
+- Current phase: 1 of 7 done plus 1.1; next is Phase 2 — Study profile, claims, quote verifier (F3, F4), TechDesign §10
 - Next step: propose Phase 2 plan (lib/gemini.ts, prompts, profileStudy, extractClaims, verifyQuotes), wait for approval
 - Blocked by: none
 
@@ -36,7 +36,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - `lib/jats.ts`: `parseJats()` returns title plus sections (abstract, introduction, methods, results, discussion, limitations, conclusion, other). Headings are excluded from section text. Limitations come from a section title or a "limitation" sub-heading; paragraphs with no heading stay in discussion.
 - `lib/pipeline/ingestArticle.ts`: `links` are `{ href, text, context }`, not bare hrefs, so identifiers can be ranked by link text and surrounding sentence. Same-host links are dropped. Over 60k chars truncates with `truncated: true`. Errors: `fetch_blocked`, `no_text` (empty paste).
 - `lib/pipeline/paperIdentifiers.ts`: ranked candidates, tier 0 explicit user input, 1 context words (study, published, journal, researchers, paper...), 2 journal/doi.org hosts, 3 rest; first appearance breaks ties.
-- `lib/pipeline/resolvePaper.ts`: input `{ paperId?, paperText?, articleLinks, articleText }`. A pasted `paperText` skips all network calls. Tries up to 3 ranked candidates (only the explicit one when the user gave an id). Returns `candidates` and `chosen`. Errors: `no_identifier`, `not_found`, `no_text`, plus `lookup_failed` (service unreachable). `deps.timeoutMs` overrides the 8 s default.
+- `lib/pipeline/resolvePaper.ts`: input `{ paperId?, paperText?, articleLinks, articleText }`. A pasted `paperText` skips all network calls. Tries up to 3 ranked candidates (only the explicit one when the user gave an id). Returns `candidates` and `chosen`. Errors: `no_identifier`, `not_found`, `no_text`, plus `lookup_failed` (both services failed). Output also has `source` ("europepmc" | "ncbi" | null for pasted) and `fullTextStatus` ("ok" | "timeout" | "unavailable"). Deps for tests: `fetchPage`, `cache` (null disables), `searchTimeoutMs`, `fullTextTimeoutMs`, `ncbiEmail`, `ncbiMinIntervalMs`.
+- Phase 1.1 resilience: Europe PMC search 15 s timeout with one retry on timeout or 5xx (about 30 s worst case); full text 20 s, no retry, falls back to abstract only with `fullTextStatus`. If the search still fails, `lib/ncbi.ts` tries NCBI E-utilities (esearch by DOI `[AID]`, efetch `rettype=abstract`, `retmode=xml`) through safeFetch with `tool=hype-check` and `email` from `NCBI_EMAIL` when set, spaced at least 340 ms apart. NCBI is skipped for PMCIDs, reports `openAccess: false` and no full text. When both services fail for the first candidate, resolvePaper stops and throws `lookup_failed` instead of trying more candidates.
+- Cache: `LruCache` (100 entries, 1 hour TTL) in `lib/lruCache.ts`, keyed by `doi:`, `pmid:` and `pmcid:`; a paper is stored under all its ids. Only Europe PMC results with complete text are cached (not NCBI fallbacks, not open-access papers whose full text timed out). Tests call `clearResolvedPaperCache()` in `beforeEach`.
+- `lib/xml.ts` holds shared XML helpers (parser has `htmlEntities: true`; without it numeric references like `&#xa0;` stay undecoded and would corrupt quote text). `lib/pubmed.ts` parses esearch and PubMed article XML.
 - Fixtures in `tests/fixtures/europepmc/`: two OA searches (BMC Medicine coffee/tea, CC BY 4.0, plus a nutrition paper), one closed paper search, and the coffee paper's fullTextXML (PMC9673438).
 - `tests/resolve.network.test.ts` runs only with `RUN_NETWORK=1`.
 
@@ -44,12 +47,13 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
 - DNS rebinding: `safeFetch` resolves and checks the host, then `fetch` resolves it again. A hostile DNS server could answer differently the second time. Accepted for the MVP; closing it needs a custom connection agent that pins the checked IP.
-- Europe PMC latency is erratic (0.8 s to 30 s+, occasional 503s and timeouts on 2026-11-30). The 8 s default timeout will fail some live lookups, and the Vercel Hobby function limit also bites. Decide on a longer Europe PMC timeout, retry, and demo-fixture fallback in Phase 5.
+- Europe PMC latency is erratic (0.8 s to 30 s+, occasional 503s and timeouts on 2026-11-30). Phase 1.1 added longer timeouts, a retry and the NCBI fallback; a live run on 2026-11-30 hit two Europe PMC timeouts and the NCBI fallback answered in 32.5 s total. User wait can reach about 30 s for the search plus 20 s for full text, so the UI needs a progress state. Keep demo fixtures as the last-resort fallback.
 
 ## Completed
 
 - [x] Phase 0 — Scaffold and tooling (typecheck, test, lint, build, test:e2e all green 2026-11-30)
-- [x] Phase 1 — Ingestion (F1, F2) (typecheck, 125 unit tests, lint, build green; live Europe PMC test passed with a 55 s timeout, failed once at the 8 s default 2026-11-30)
+- [x] Phase 1 — Ingestion (F1, F2) (typecheck, unit tests, lint, build green 2026-11-30)
+- [x] Phase 1.1 — Resilient paper lookup (typecheck, 160 unit tests, lint, build green; live test passed in 6.1 s on its last run, 2026-11-30)
 - [ ] Phase 2 — Study profile, claims, quote verifier (F3, F4)
 - [ ] Phase 3 — Strength comparison + eval harness (F5, F8)
 - [ ] Phase 4 — Distortion flags, calibrated headline, results UI (F6, F7)

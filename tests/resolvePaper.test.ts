@@ -1,42 +1,24 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
-import type { ArticleLink } from "@/lib/pipeline/ingestArticle";
-import { htmlToPlainText, resolvePaper, ResolvePaperError } from "@/lib/pipeline/resolvePaper";
-import { safeFetch, SafeFetchError, type SafeFetchResult } from "@/lib/safeFetch";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearResolvedPaperCache,
+  htmlToPlainText,
+  resolvePaper,
+  ResolvePaperError,
+} from "@/lib/pipeline/resolvePaper";
+import { SafeFetchError } from "@/lib/safeFetch";
+import {
+  carbsSearch,
+  closedSearch,
+  coffeeFullText,
+  coffeeSearch,
+  emptySearch,
+  europePmcMock,
+  link,
+} from "./helpers/paperMocks";
 
-const fixture = (name: string) =>
-  readFileSync(path.join(__dirname, "fixtures", "europepmc", name), "utf8");
-
-const coffeeSearch = fixture("search-oa-coffee.json");
-const carbsSearch = fixture("search-oa-carbs.json");
-const closedSearch = fixture("search-closed-dementia.json");
-const coffeeFullText = fixture("fulltext-PMC9673438.xml");
-const emptySearch = JSON.stringify({ hitCount: 0, resultList: { result: [] } });
-
-const ok = (body: string, contentType: string, url = "https://example.test/"): SafeFetchResult => ({
-  url,
-  status: 200,
-  contentType,
-  body,
+beforeEach(() => {
+  clearResolvedPaperCache();
 });
-
-function europePmcMock(routes: { search: (query: string) => string; fullText?: string | Error }) {
-  return vi.fn<typeof safeFetch>(async (url) => {
-    const parsed = new URL(url);
-    if (parsed.pathname.endsWith("/search")) {
-      return ok(routes.search(parsed.searchParams.get("query") ?? ""), "application/json", url);
-    }
-    if (parsed.pathname.endsWith("/fullTextXML")) {
-      if (routes.fullText instanceof Error) throw routes.fullText;
-      if (routes.fullText === undefined) throw new SafeFetchError("http_error", "404", { status: 404 });
-      return ok(routes.fullText, "text/xml", url);
-    }
-    throw new Error(`unexpected url ${url}`);
-  });
-}
-
-const link = (href: string, text = "", context = ""): ArticleLink => ({ href, text, context });
 
 describe("resolvePaper with an open-access paper", () => {
   it("resolves a DOI from an article link and parses the full text", async () => {
@@ -99,8 +81,8 @@ describe("resolvePaper with an open-access paper", () => {
       },
       fullText: coffeeFullText,
     });
-    await resolvePaper({ paperId: "PMC9673438", articleLinks: [], articleText: "" }, { fetchPage });
-    await resolvePaper({ paperId: "36397104", articleLinks: [], articleText: "" }, { fetchPage });
+    await resolvePaper({ paperId: "PMC9673438", articleLinks: [], articleText: "" }, { fetchPage, cache: null });
+    await resolvePaper({ paperId: "36397104", articleLinks: [], articleText: "" }, { fetchPage, cache: null });
     expect(queries).toEqual(["PMCID:PMC9673438", "EXT_ID:36397104 AND SRC:MED"]);
   });
 
@@ -219,7 +201,10 @@ describe("resolvePaper candidates and errors", () => {
   it("throws lookup_failed when the service errors", async () => {
     const fetchPage = vi.fn().mockRejectedValue(new SafeFetchError("http_error", "503", { status: 503 }));
     await expect(
-      resolvePaper({ paperId: "10.1000/none", articleLinks: [], articleText: "" }, { fetchPage }),
+      resolvePaper(
+        { paperId: "10.1000/none", articleLinks: [], articleText: "" },
+        { fetchPage, ncbiMinIntervalMs: 0 },
+      ),
     ).rejects.toMatchObject({ code: "lookup_failed" });
   });
 

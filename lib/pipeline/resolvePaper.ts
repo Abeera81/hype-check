@@ -1,5 +1,7 @@
 import { parseJats, SECTION_ORDER, type PaperSection, type PaperSections } from "@/lib/jats";
-import { safeFetch } from "@/lib/safeFetch";
+import { LruCache } from "@/lib/lruCache";
+import { lookupPubmed } from "@/lib/ncbi";
+import { safeFetch, SafeFetchError } from "@/lib/safeFetch";
 import { splitSentences } from "@/lib/text";
 import type { ArticleLink } from "./ingestArticle";
 import {
@@ -10,7 +12,11 @@ import {
 } from "./paperIdentifiers";
 
 export const MAX_PAPER_CHARS = 200000;
+export const SEARCH_TIMEOUT_MS = 15000;
+export const FULL_TEXT_TIMEOUT_MS = 20000;
 const MAX_CANDIDATES_TRIED = 3;
+const CACHE_MAX_ENTRIES = 100;
+const CACHE_TTL_MS = 60 * 60 * 1000;
 const EUROPE_PMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest";
 
 export type ResolveInput = {
@@ -29,6 +35,8 @@ export type PaperSentence = {
 };
 
 export type PaperTextSource = "full_text" | "abstract" | "pasted";
+export type PaperMetadataSource = "europepmc" | "ncbi";
+export type FullTextStatus = "ok" | "timeout" | "unavailable";
 
 export type ResolvedPaper = {
   title: string;
@@ -36,6 +44,8 @@ export type ResolvedPaper = {
   pmid: string | null;
   pmcid: string | null;
   openAccess: boolean;
+  source: PaperMetadataSource | null;
+  fullTextStatus: FullTextStatus;
   textSource: PaperTextSource;
   sections: PaperSections;
   sentences: PaperSentence[];
@@ -63,9 +73,30 @@ export class ResolvePaperError extends Error {
   }
 }
 
+type CachedPaper = Omit<ResolvedPaper, "candidates" | "chosen">;
+
+export const resolvedPaperCache = new LruCache<CachedPaper>(CACHE_MAX_ENTRIES, CACHE_TTL_MS);
+
+export function clearResolvedPaperCache(): void {
+  resolvedPaperCache.clear();
+}
+
 export type ResolveDeps = {
   fetchPage?: typeof safeFetch;
-  timeoutMs?: number;
+  cache?: LruCache<CachedPaper> | null;
+  searchTimeoutMs?: number;
+  fullTextTimeoutMs?: number;
+  ncbiEmail?: string;
+  ncbiMinIntervalMs?: number;
+};
+
+type PaperRecord = {
+  title: string | null;
+  doi: string | null;
+  pmid: string | null;
+  pmcid: string | null;
+  openAccess: boolean;
+  abstract: string;
 };
 
 type EuropePmcRecord = {
@@ -112,41 +143,95 @@ function queryFor(identifier: PaperIdentifier): string {
   return `EXT_ID:${identifier.value} AND SRC:MED`;
 }
 
+function isRetryable(error: unknown): boolean {
+  if (!(error instanceof SafeFetchError)) return false;
+  if (error.code === "timeout") return true;
+  return error.code === "http_error" && (error.status ?? 0) >= 500;
+}
+
 async function searchEuropePmc(
   identifier: PaperIdentifier,
   fetchPage: typeof safeFetch,
-): Promise<EuropePmcRecord | null> {
+  timeoutMs: number,
+): Promise<PaperRecord | null> {
   const params = new URLSearchParams({
     query: queryFor(identifier),
     resultType: "core",
     format: "json",
     pageSize: "5",
   });
-  const response = await fetchPage(`${EUROPE_PMC_BASE}/search?${params.toString()}`, {
-    accept: ["json"],
-  });
-  const parsed = JSON.parse(response.body) as { resultList?: { result?: EuropePmcRecord[] } };
+  const url = `${EUROPE_PMC_BASE}/search?${params.toString()}`;
+
+  let body: string;
+  try {
+    body = (await fetchPage(url, { accept: ["json"], timeoutMs })).body;
+  } catch (error) {
+    if (!isRetryable(error)) throw error;
+    body = (await fetchPage(url, { accept: ["json"], timeoutMs })).body;
+  }
+
+  const parsed = JSON.parse(body) as { resultList?: { result?: EuropePmcRecord[] } };
   const results = parsed.resultList?.result ?? [];
   if (results.length === 0) return null;
-  if (identifier.kind === "doi") {
-    const exact = results.find((record) => record.doi && normalizeDoi(record.doi) === identifier.value);
-    if (exact) return exact;
-  }
-  return results[0];
+  const exact =
+    identifier.kind === "doi"
+      ? results.find((record) => record.doi && normalizeDoi(record.doi) === identifier.value)
+      : undefined;
+  const record = exact ?? results[0];
+  return {
+    title: record.title?.trim() || null,
+    doi: record.doi ? normalizeDoi(record.doi) : null,
+    pmid: record.pmid ?? null,
+    pmcid: record.pmcid ?? null,
+    openAccess: record.isOpenAccess === "Y",
+    abstract: record.abstractText ? htmlToPlainText(record.abstractText) : "",
+  };
 }
 
-async function fetchFullText(pmcid: string, fetchPage: typeof safeFetch): Promise<PaperSections | null> {
+async function lookupNcbi(
+  identifier: PaperIdentifier,
+  fetchPage: typeof safeFetch,
+  deps: ResolveDeps,
+): Promise<PaperRecord | null> {
+  if (identifier.kind === "pmcid") return null;
+  const record = await lookupPubmed(
+    { kind: identifier.kind, value: identifier.value },
+    {
+      fetchPage,
+      email: deps.ncbiEmail,
+      timeoutMs: deps.searchTimeoutMs ?? SEARCH_TIMEOUT_MS,
+      minIntervalMs: deps.ncbiMinIntervalMs,
+    },
+  );
+  if (!record) return null;
+  return {
+    title: record.title,
+    doi: record.doi,
+    pmid: record.pmid,
+    pmcid: record.pmcid,
+    openAccess: false,
+    abstract: record.abstract,
+  };
+}
+
+async function fetchFullText(
+  pmcid: string,
+  fetchPage: typeof safeFetch,
+  timeoutMs: number,
+): Promise<{ sections: PaperSections | null; status: FullTextStatus }> {
   try {
     const response = await fetchPage(`${EUROPE_PMC_BASE}/${pmcid}/fullTextXML`, {
       accept: ["xml", "json"],
+      timeoutMs,
     });
     const parsed = parseJats(response.body);
-    const bodyText = SECTION_ORDER.filter((name) => name !== "abstract").some(
+    const hasBody = SECTION_ORDER.filter((name) => name !== "abstract").some(
       (name) => parsed.sections[name],
     );
-    return bodyText ? parsed.sections : null;
-  } catch {
-    return null;
+    return hasBody ? { sections: parsed.sections, status: "ok" } : { sections: null, status: "unavailable" };
+  } catch (error) {
+    const timedOut = error instanceof SafeFetchError && error.code === "timeout";
+    return { sections: null, status: timedOut ? "timeout" : "unavailable" };
   }
 }
 
@@ -192,44 +277,60 @@ function sentencesFor(sections: PaperSections): PaperSentence[] {
 }
 
 function assemble(
-  base: Omit<ResolvedPaper, "sections" | "sentences" | "truncated">,
+  base: Omit<CachedPaper, "sections" | "sentences" | "truncated">,
   rawSections: PaperSections,
-): ResolvedPaper {
+  candidates: PaperIdentifier[],
+): CachedPaper {
   const { sections, truncated } = capSections(rawSections);
   if (Object.keys(sections).length === 0) {
-    throw new ResolvePaperError("no_text", "The paper has no usable text", base.candidates);
+    throw new ResolvePaperError("no_text", "The paper has no usable text", candidates);
   }
   return { ...base, sections, sentences: sentencesFor(sections), truncated };
 }
 
-function resolvePasted(
-  input: ResolveInput,
-  candidates: PaperIdentifier[],
-): ResolvedPaper {
+function resolvePasted(input: ResolveInput, candidates: PaperIdentifier[]): ResolvedPaper {
   const pasted = (input.paperText ?? "").replace(/\r\n?/g, "\n").trim();
   const explicit = input.paperId ? parseExplicitId(input.paperId) : null;
-  return assemble(
+  const paper = assemble(
     {
       title: "Pasted abstract",
       doi: explicit?.kind === "doi" ? explicit.value : null,
       pmid: explicit?.kind === "pmid" ? explicit.value : null,
       pmcid: explicit?.kind === "pmcid" ? explicit.value : null,
       openAccess: false,
+      source: null,
+      fullTextStatus: "unavailable",
       textSource: "pasted",
-      candidates,
-      chosen: null,
     },
     { abstract: pasted },
+    candidates,
   );
+  return { ...paper, candidates, chosen: null };
+}
+
+function cacheKeys(paper: CachedPaper): string[] {
+  const keys: string[] = [];
+  if (paper.doi) keys.push(`doi:${paper.doi}`);
+  if (paper.pmid) keys.push(`pmid:${paper.pmid}`);
+  if (paper.pmcid) keys.push(`pmcid:${paper.pmcid}`);
+  return keys;
+}
+
+function isCacheable(paper: CachedPaper): boolean {
+  if (paper.source !== "europepmc") return false;
+  const fullTextExpected = paper.openAccess && paper.pmcid !== null;
+  return !fullTextExpected || paper.fullTextStatus === "ok";
 }
 
 export async function resolvePaper(
   input: ResolveInput,
   deps: ResolveDeps = {},
 ): Promise<ResolvedPaper> {
-  const baseFetch = deps.fetchPage ?? safeFetch;
-  const fetchPage: typeof safeFetch = (url, options) =>
-    baseFetch(url, deps.timeoutMs === undefined ? options : { ...options, timeoutMs: deps.timeoutMs });
+  const fetchPage = deps.fetchPage ?? safeFetch;
+  const cache = deps.cache === undefined ? resolvedPaperCache : deps.cache;
+  const searchTimeoutMs = deps.searchTimeoutMs ?? SEARCH_TIMEOUT_MS;
+  const fullTextTimeoutMs = deps.fullTextTimeoutMs ?? FULL_TEXT_TIMEOUT_MS;
+
   const candidates = extractIdentifiers({
     paperId: input.paperId,
     articleLinks: input.articleLinks,
@@ -247,53 +348,73 @@ export async function resolvePaper(
     );
   }
 
-  const tryList = candidates[0].source === "user" ? [candidates[0]] : candidates.slice(0, MAX_CANDIDATES_TRIED);
+  const tryList =
+    candidates[0].source === "user" ? [candidates[0]] : candidates.slice(0, MAX_CANDIDATES_TRIED);
   let lookupError: unknown;
+
   for (const candidate of tryList) {
-    let record: EuropePmcRecord | null;
+    const cached = cache?.get(`${candidate.kind}:${candidate.value}`);
+    if (cached) return { ...cached, candidates, chosen: candidate };
+
+    let record: PaperRecord | null = null;
+    let source: PaperMetadataSource = "europepmc";
     try {
-      record = await searchEuropePmc(candidate, fetchPage);
-    } catch (cause) {
-      lookupError = cause;
-      continue;
+      record = await searchEuropePmc(candidate, fetchPage, searchTimeoutMs);
+    } catch (europePmcError) {
+      try {
+        record = await lookupNcbi(candidate, fetchPage, deps);
+        source = "ncbi";
+        if (!record) lookupError = europePmcError;
+      } catch {
+        lookupError = europePmcError;
+      }
+      if (lookupError !== undefined) break;
     }
     if (!record) continue;
 
-    const openAccess = record.isOpenAccess === "Y";
-    const abstract = record.abstractText ? htmlToPlainText(record.abstractText) : "";
-    let sections: PaperSections = abstract ? { abstract } : {};
+    let sections: PaperSections = record.abstract ? { abstract: record.abstract } : {};
     let textSource: PaperTextSource = "abstract";
+    let fullTextStatus: FullTextStatus = "unavailable";
 
-    if (openAccess && record.pmcid) {
-      const fullText = await fetchFullText(record.pmcid, fetchPage);
-      if (fullText) {
-        sections = fullText.abstract ? fullText : { ...(abstract ? { abstract } : {}), ...fullText };
+    if (source === "europepmc" && record.openAccess && record.pmcid) {
+      const fullText = await fetchFullText(record.pmcid, fetchPage, fullTextTimeoutMs);
+      fullTextStatus = fullText.status;
+      if (fullText.sections) {
+        sections = fullText.sections.abstract
+          ? fullText.sections
+          : { ...(record.abstract ? { abstract: record.abstract } : {}), ...fullText.sections };
         textSource = "full_text";
       }
     }
 
-    return assemble(
+    const paper = assemble(
       {
-        title: (record.title ?? "").trim() || "Untitled paper",
-        doi: record.doi ? normalizeDoi(record.doi) : null,
-        pmid: record.pmid ?? null,
-        pmcid: record.pmcid ?? null,
-        openAccess,
+        title: record.title || "Untitled paper",
+        doi: record.doi,
+        pmid: record.pmid,
+        pmcid: record.pmcid,
+        openAccess: record.openAccess,
+        source,
+        fullTextStatus,
         textSource,
-        candidates,
-        chosen: candidate,
       },
       sections,
+      candidates,
     );
+    if (cache && isCacheable(paper)) {
+      const keys = new Set([`${candidate.kind}:${candidate.value}`, ...cacheKeys(paper)]);
+      for (const key of keys) cache.set(key, paper);
+    }
+    return { ...paper, candidates, chosen: candidate };
   }
 
   if (lookupError !== undefined) {
     throw new ResolvePaperError(
       "lookup_failed",
-      "Europe PMC could not be reached",
+      "Neither Europe PMC nor NCBI could be reached",
       candidates,
       lookupError,
     );
   }
-  throw new ResolvePaperError("not_found", "No matching paper was found in Europe PMC", candidates);
+  throw new ResolvePaperError("not_found", "No matching paper was found", candidates);
 }

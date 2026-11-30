@@ -1,4 +1,13 @@
-import { XMLParser } from "fast-xml-parser";
+import {
+  attributeOf,
+  childrenOf,
+  collapse,
+  findFirst,
+  inlineText,
+  parseOrdered,
+  tagOf,
+  type XmlNode,
+} from "@/lib/xml";
 
 export type PaperSection =
   | "abstract"
@@ -28,22 +37,6 @@ export type ParsedJats = {
   sections: PaperSections;
 };
 
-type XmlNode = Record<string, unknown>;
-
-const SKIPPED_INLINE_TAGS = new Set([
-  "xref",
-  "fig",
-  "table-wrap",
-  "inline-formula",
-  "disp-formula",
-  "supplementary-material",
-  "label",
-  "object-id",
-  "graphic",
-  "inline-graphic",
-  "media",
-]);
-
 const SEC_TYPE_HINTS: Record<string, PaperSection> = {
   intro: "introduction",
   introduction: "introduction",
@@ -57,48 +50,6 @@ const SEC_TYPE_HINTS: Record<string, PaperSection> = {
   conclusion: "conclusion",
   limitations: "limitations",
 };
-
-function tagOf(node: XmlNode): string | undefined {
-  return Object.keys(node).find((key) => key !== ":@");
-}
-
-function childrenOf(node: XmlNode): XmlNode[] {
-  const tag = tagOf(node);
-  const value = tag ? node[tag] : undefined;
-  return Array.isArray(value) ? (value as XmlNode[]) : [];
-}
-
-function attributeOf(node: XmlNode, name: string): string | undefined {
-  const attributes = node[":@"] as Record<string, string> | undefined;
-  return attributes?.[`@_${name}`];
-}
-
-function inlineText(nodes: XmlNode[]): string {
-  let text = "";
-  for (const node of nodes) {
-    const tag = tagOf(node);
-    if (tag === undefined) continue;
-    if (tag === "#text") {
-      text += String(node["#text"] ?? "");
-    } else if (!SKIPPED_INLINE_TAGS.has(tag)) {
-      text += inlineText(childrenOf(node));
-    }
-  }
-  return text;
-}
-
-function collapse(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
-function findFirst(nodes: XmlNode[], tag: string): XmlNode | undefined {
-  for (const node of nodes) {
-    if (tagOf(node) === tag) return node;
-    const inner = findFirst(childrenOf(node), tag);
-    if (inner) return inner;
-  }
-  return undefined;
-}
 
 function classifyTitle(title: string): PaperSection | null {
   const lower = title.toLowerCase().replace(/^[\d.\s]+/, "");
@@ -170,15 +121,7 @@ function abstractParagraphs(root: XmlNode[]): string[] {
 }
 
 export function parseJats(xml: string): ParsedJats {
-  const parser = new XMLParser({
-    preserveOrder: true,
-    ignoreAttributes: false,
-    attributeNamePrefix: "@_",
-    parseTagValue: false,
-    parseAttributeValue: false,
-    trimValues: false,
-  });
-  const root = parser.parse(xml) as XmlNode[];
+  const root = parseOrdered(xml);
 
   const titleNode = findFirst(root, "article-title");
   const title = titleNode ? collapse(inlineText(childrenOf(titleNode))) : "";
