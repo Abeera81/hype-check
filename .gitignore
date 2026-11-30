@@ -1,0 +1,10 @@
+node_modules
+.next
+.env.local
+.env*.local
+eval/data
+eval/runs
+.vercel
+coverage
+playwright-report
+test-results
