@@ -289,7 +289,7 @@ describe("selectSentencesWithinBudget", () => {
 });
 
 describe("profileStudy with a real Gemini response", () => {
-  it("accepts the exact response recorded from the live API for the coffee paper", async () => {
+  it("accepts the response recorded from the live API for the coffee paper (limitation numbers shifted down by 2 after the abstract cleanup removed two non-abstract sentences)", async () => {
     const recorded = readFileSync(
       path.join(__dirname, "fixtures", "gemini", "profile-coffee-response.json"),
       "utf8",
@@ -301,9 +301,9 @@ describe("profileStudy with a real Gemini response", () => {
     expect(result.profile.population).toBe("humans");
     expect(result.profile.sampleSize).toBe(498158);
     expect(result.droppedQuotes).toBe(0);
-    expect(result.profile.limitations).toEqual([166, 167, 168, 169].map((index) => sentences[index].text));
+    expect(result.profile.limitations).toEqual([164, 165, 166, 167].map((index) => sentences[index].text));
     expect(requests).toHaveLength(1);
-    for (const index of [3, 166, 167, 168, 169]) {
+    for (const index of [3, 164, 165, 166, 167]) {
       expect(requests[0].user).toContain(`[${index}] `);
     }
   });

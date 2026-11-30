@@ -137,3 +137,22 @@ describe("parseJats section classification", () => {
     expect(parseJats(wrap("")).sections).toEqual({});
   });
 });
+
+describe("parseJats abstract front matter", () => {
+  it("drops keyword and supplementary-information subsections from the abstract", () => {
+    const parsed = parseJats(
+      wrap(
+        "",
+        `<abstract><title>Abstract</title><sec><title>Background</title><p>Coffee is popular.</p></sec><sec><title>Conclusions</title><p>Coffee was linked to lower risk.</p></sec><sec sec-type="kwd-group"><p>Keywords: coffee, tea</p></sec><sec><title>Supplementary Information</title><p>The online version contains supplementary material.</p></sec></abstract>`,
+      ),
+    );
+    expect(parsed.sections.abstract).toBe("Coffee is popular.\n\nCoffee was linked to lower risk.");
+  });
+
+  it("keeps the real conclusion as the last abstract sentence of the coffee paper", () => {
+    const abstract = parseJats(fixture("fulltext-PMC9673438.xml")).sections.abstract ?? "";
+    const sentences = splitSentences(abstract);
+    expect(sentences[sentences.length - 1].text).toMatch(/inversely associated with all-cause and cause-specific mortality/);
+    expect(abstract).not.toMatch(/Keywords:|online version contains/);
+  });
+});

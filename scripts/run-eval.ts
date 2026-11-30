@@ -31,7 +31,7 @@ async function main() {
   );
 
   console.log(
-    `split=${args.split} rows=${rows.length}/${allRows.length} stratified=${args.stratified} model=${args.model} systems=${args.systems.join(",")} maxRequests=${args.maxRequests} delayMs=${args.delayMs}`,
+    `split=${args.split} tag=${args.tag} rows=${rows.length}/${allRows.length} stratified=${args.stratified} model=${args.model} systems=${args.systems.join(",")} maxRequests=${args.maxRequests} delayMs=${args.delayMs}`,
   );
 
   const needsModel = args.systems.some((system) => system !== "majority");
@@ -48,7 +48,7 @@ async function main() {
 
   let failure: unknown;
   for (const system of args.systems) {
-    const file = runFilePath(args.outDir, args.split, system, args.model);
+    const file = runFilePath(args.outDir, args.split, system, args.model, args.tag);
     const existing = readRecords(file);
     if (existing.length > 0 && !args.resume) {
       throw new Error(`${file} already has ${existing.length} rows; pass --resume to continue it or remove it first`);

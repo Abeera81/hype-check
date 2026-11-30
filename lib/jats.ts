@@ -77,6 +77,17 @@ function classifySection(node: XmlNode, inherited: PaperSection | null): PaperSe
   return inherited;
 }
 
+const FRONT_MATTER_SEC_TYPES = new Set(["kwd-group", "history", "supplementary-material"]);
+const FRONT_MATTER_TITLE = /^(?:keywords?|key\s+words?|supplementary\s+(?:information|material|materials))\b/i;
+
+function isFrontMatterSection(node: XmlNode): boolean {
+  const secType = attributeOf(node, "sec-type")?.toLowerCase();
+  if (secType && FRONT_MATTER_SEC_TYPES.has(secType)) return true;
+  const titleNode = childrenOf(node).find((child) => tagOf(child) === "title");
+  const title = titleNode ? collapse(inlineText(childrenOf(titleNode))) : "";
+  return FRONT_MATTER_TITLE.test(title);
+}
+
 function collectParagraphs(
   nodes: XmlNode[],
   inherited: PaperSection | null,
@@ -85,6 +96,7 @@ function collectParagraphs(
   for (const node of nodes) {
     const tag = tagOf(node);
     if (tag === "sec") {
+      if (isFrontMatterSection(node)) continue;
       const section = classifySection(node, inherited);
       collectParagraphs(childrenOf(node), section, sink);
     } else if (tag === "p") {

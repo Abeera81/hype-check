@@ -158,11 +158,11 @@ describe("candidate retrieval for pairing", () => {
     ]);
   });
 
-  it("returns at most five candidates and only positive matches", () => {
+  it("returns at most eight candidates and only positive matches", () => {
     const local = sentencesOf(
       Array.from({ length: 12 }, (_, i): [string, PaperSentence["section"]] => [`Coffee finding ${i}.`, "results"]),
     );
-    expect(retrieveCandidates("coffee finding", local)).toHaveLength(5);
+    expect(retrieveCandidates("coffee finding", local)).toHaveLength(8);
     expect(retrieveCandidates("unrelated astronomy", local)).toEqual([]);
   });
 

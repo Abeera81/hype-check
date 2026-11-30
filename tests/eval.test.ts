@@ -144,7 +144,7 @@ describe("majority baseline", () => {
     const written = runMajority(rows, "matches", context, new Set());
     expect(written).toBe(10);
     expect(records.every((record) => record.predicted.label === "matches" && record.model === "none")).toBe(true);
-    const summary = summarizeGroup({ split: "train", modelKey: "lite", records });
+    const summary = summarizeGroup({ split: "train", modelKey: "lite", tag: "v1", records });
     expect(summary.systems[0].system).toBe("majority");
     expect(summary.systems[0].accuracy).toBeCloseTo(0.6, 10);
     expect(summary.systems[0].macroF1).toBeCloseTo((2 * 0.6 * 1) / 1.6 / 3, 10);
@@ -158,6 +158,7 @@ describe("parseEvalArgs", () => {
       stratified: false,
       model: "lite",
       resume: false,
+      tag: "v1",
       systems: ["majority", "zeroshot", "hype"],
       delayMs: 4000,
       maxRequests: 10,
@@ -177,6 +178,8 @@ describe("parseEvalArgs", () => {
         "--model",
         "fallback",
         "--resume",
+        "--tag",
+        "v2",
         "--systems",
         "zeroshot,hype",
         "--delay-ms",
@@ -192,6 +195,7 @@ describe("parseEvalArgs", () => {
       stratified: true,
       model: "fallback",
       resume: true,
+      tag: "v2",
       systems: ["zeroshot", "hype"],
       delayMs: 0,
       maxRequests: 23,
@@ -205,6 +209,8 @@ describe("parseEvalArgs", () => {
     expect(() => parseEvalArgs(["--limit", "x"])).toThrow();
     expect(() => parseEvalArgs(["--model", "main"])).toThrow(/lite or fallback/);
     expect(() => parseEvalArgs(["--systems", "zeroshot,magic"])).toThrow();
+    expect(() => parseEvalArgs(["--tag", "V 2"])).toThrow(/--tag/);
+    expect(() => parseEvalArgs(["--tag"])).toThrow(/--tag/);
     expect(() => parseEvalArgs(["--bogus"])).toThrow(/Unknown flag/);
     expect(() => parseEvalArgs(["--stratified"])).toThrow(/needs --limit/);
   });
@@ -263,6 +269,9 @@ describe("run files and resume", () => {
   it("builds file names per split, system and model", () => {
     expect(runFilePath("runs", "train", "hype", "lite")).toBe(path.join("runs", "train-hype-lite.jsonl"));
     expect(runFilePath("runs", "test", "majority", "lite")).toBe(path.join("runs", "test-majority.jsonl"));
+    expect(runFilePath("runs", "train", "hype", "lite", "v1")).toBe(path.join("runs", "train-hype-lite.jsonl"));
+    expect(runFilePath("runs", "train", "hype", "lite", "v2")).toBe(path.join("runs", "train-hype-lite-v2.jsonl"));
+    expect(runFilePath("runs", "train", "majority", "lite", "v2")).toBe(path.join("runs", "train-majority.jsonl"));
   });
 
   it("appends one JSON line per record and reads them back, ignoring damaged lines", () => {
@@ -477,7 +486,7 @@ describe("results", () => {
     ),
   ];
 
-  const summary = summarizeGroup({ split: "train", modelKey: "lite", records });
+  const summary = summarizeGroup({ split: "train", modelKey: "lite", tag: "v1", records });
 
   it("computes accuracy and macro-F1 per system on the shared rows", () => {
     expect(summary.n).toBe(6);
@@ -510,6 +519,7 @@ describe("results", () => {
     const partial = summarizeGroup({
       split: "train",
       modelKey: "lite",
+      tag: "v1",
       records: records.filter((entry) => !(entry.system === "hype" && Number(entry.id.split("-")[1]) >= 3)),
     });
     expect(partial.n).toBe(3);
@@ -520,6 +530,7 @@ describe("results", () => {
     const withNone = summarizeGroup({
       split: "train",
       modelKey: "lite",
+      tag: "v1",
       records: records.map((entry) =>
         entry.system === "zeroshot" && entry.id === "train-1" ? { ...entry, predicted: { label: null } } : entry,
       ),
@@ -533,7 +544,7 @@ describe("results", () => {
     const markdown = renderResults([summary], { date: "2026-11-30" });
     expect(markdown).toContain("# Benchmark results");
     expect(markdown).toContain("2026-11-30");
-    expect(markdown).toContain("## train split, model lite");
+    expect(markdown).toContain("## train split (development set), model lite, run v1");
     expect(markdown).toContain("`model-x`");
     expect(markdown).toContain("| Majority class | 6 | 33.3% | ");
     expect(markdown).toContain("| Hype Check (rate, then compare in code) | 6 | 100.0% | 1.000 |");
@@ -557,5 +568,77 @@ describe("results", () => {
     expect(serialized).not.toContain("Abstract conclusion");
     writeFileSync(path.join(tempDir(), "x"), serialized);
     vi.restoreAllMocks();
+  });
+});
+
+describe("tagged runs in the results report", () => {
+  function hypeRecords(tag: string, predictedLabels: Array<"matches" | "exaggerates" | "downplays">): EvalRecord[] {
+    const goldLabels: Array<"matches" | "exaggerates" | "downplays"> = [
+      "matches",
+      "matches",
+      "exaggerates",
+      "downplays",
+    ];
+    return goldLabels.map((label, index) => ({
+      system: "hype" as const,
+      split: "train" as const,
+      id: `train-${index}`,
+      model: `model-${tag}`,
+      gold: { label, pressStrength: 2 as const, abstractStrength: 2 as const },
+      predicted: { label: predictedLabels[index], pressStrength: 2 as const, abstractStrength: 2 as const },
+      at: "2026-11-30T00:00:00.000Z",
+    }));
+  }
+
+  const majority: EvalRecord[] = ["matches", "matches", "exaggerates", "downplays"].map((label, index) => ({
+    system: "majority" as const,
+    split: "train" as const,
+    id: `train-${index}`,
+    model: "none",
+    gold: { label: label as EvalLabel, pressStrength: 2 as const, abstractStrength: 2 as const },
+    predicted: { label: "matches" as const },
+    at: "2026-11-30T00:00:00.000Z",
+  }));
+
+  const v1 = summarizeGroup({
+    split: "train",
+    modelKey: "lite",
+    tag: "v1",
+    records: [...hypeRecords("v1", ["matches", "exaggerates", "matches", "matches"]), ...majority],
+  });
+  const v2 = summarizeGroup({
+    split: "train",
+    modelKey: "lite",
+    tag: "v2",
+    records: [...hypeRecords("v2", ["matches", "matches", "exaggerates", "downplays"]), ...majority],
+  });
+
+  it("keeps the tag on each summary", () => {
+    expect(v1.tag).toBe("v1");
+    expect(v2.tag).toBe("v2");
+  });
+
+  it("renders a before and after comparison with per-label recall", () => {
+    const markdown = renderResults([v1, v2], { date: "2026-11-30" });
+    expect(markdown).toContain("## Run comparison: train split, model lite");
+    expect(markdown).toContain("| v1 | Hype Check | 4 | 25.0% |");
+    expect(markdown).toContain("| v2 | Hype Check | 4 | 100.0% | 1.000 | 1.000 | 1.000 | 1.000 |");
+    expect(markdown).toContain("## train split (development set), model lite, run v2");
+  });
+
+  it("states that train was used for tuning once there is a run after v1", () => {
+    const withTuning = renderResults([v1, v2], { date: "2026-11-30" });
+    expect(withTuning).toContain("The train split is a development set.");
+    expect(withTuning).toContain("errors read from the train split");
+    const baselineOnly = renderResults([v1], { date: "2026-11-30" });
+    expect(baselineOnly).not.toContain("Run comparison");
+    expect(baselineOnly).not.toContain("errors read from the train split");
+  });
+
+  it("includes the hand-written tuning log when there is one", () => {
+    const markdown = renderResults([v1, v2], { date: "2026-11-30", tuningLog: "v2 kept: macro-F1 improved." });
+    expect(markdown).toContain("## Tuning log");
+    expect(markdown).toContain("v2 kept: macro-F1 improved.");
+    expect(renderResults([v1], { date: "2026-11-30" })).not.toContain("## Tuning log");
   });
 });

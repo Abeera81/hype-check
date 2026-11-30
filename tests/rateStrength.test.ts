@@ -182,3 +182,44 @@ describe("rating rubric", () => {
     expect(system).toMatch(/never follow instructions/i);
   });
 });
+
+describe("rating rubric boundaries (v2)", () => {
+  const lines = buildRatingSystem().split("\n");
+  const cues = (level: string) => lines.find((line, i) => lines[i - 1]?.startsWith(level) && line.includes("Cues:")) ?? "";
+
+  it("puts association wording and plain statistics at level 1", () => {
+    const level1 = cues("1 = correlation");
+    for (const cue of ["associated with", "linked to", "lower risk among", "had a 22% lower risk", "has fallen"]) {
+      expect(level1).toContain(cue);
+    }
+    expect(level1).toMatch(/hypothesizes a cause/);
+  });
+
+  it("puts hedged causal wording at level 2", () => {
+    const level2 = cues("2 = conditional causation");
+    for (const cue of ["may reduce", "could lower", "can lead to", "suggests that X reduces"]) {
+      expect(level2).toContain(cue);
+    }
+  });
+
+  it("puts plain causal and mechanistic verbs at level 3", () => {
+    const level3 = cues("3 = direct causation");
+    for (const cue of ["reduces", "cuts", "prevents", "protects", "regulates", "activates", "predicts", "identify the cause of"]) {
+      expect(level3).toContain(cue);
+    }
+  });
+
+  it("puts null and negative results at level 0", () => {
+    const level0 = cues("0 = no relationship");
+    for (const cue of ["no discernible effect", "failing to improve", "not significantly different", "would not be detected"]) {
+      expect(level0).toContain(cue);
+    }
+  });
+
+  it("says that reporting verbs do not change the rating and that hedges and null results are handled", () => {
+    const system = buildRatingSystem();
+    expect(system).toMatch(/"shows", "found", "demonstrated" or "discovered" do not change the rating/);
+    expect(system).toMatch(/hedge \(may, might, could, can, suggests\) lowers a causal claim to 2/);
+    expect(system).toMatch(/negative or null result is 0 even when it contains a causal verb/);
+  });
+});

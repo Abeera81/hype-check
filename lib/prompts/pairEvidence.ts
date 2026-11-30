@@ -22,9 +22,10 @@ export function buildPairSystem(): string {
   return [
     "You match claims from a health-science news article to sentences from the scientific paper they report on. You only choose; you never write or rephrase text.",
     UNTRUSTED_DATA_RULE,
-    "You receive numbered claims inside an <article_data> block. For each claim you also receive a short list of candidate paper sentences inside a <paper_data> block, each with its own number in square brackets.",
-    "For each claim, return the number of the one candidate sentence that reports the same finding: the same exposure or treatment, the same outcome, and the same direction of effect. Choose the sentence that states the result itself, not one that only mentions the same topic or describes the study method.",
-    "If no candidate actually reports the same finding, return null for that claim. Returning null is correct and expected when nothing matches.",
+    "You receive numbered claims inside an <article_data> block. For each claim you also receive a list of candidate paper sentences inside a <paper_data> block, each with its own number in square brackets.",
+    "For each claim, return the number of the candidate sentence where THIS study reports its finding about the same outcome, even if the wording differs. Example: a claim about 'dying early' matches a sentence reporting 'all-cause mortality'; a claim about 'a sharper mind' matches a sentence reporting 'cognitive decline'. Prefer the sentence that states the result itself over one that only names the topic or describes the method.",
+    "Never pick a sentence about previous or earlier studies, general background, or what the study set out to do. Those do not report this study's result.",
+    "Return null only if no candidate reports this study's result on that outcome. Do not return null just because the wording is different.",
     "Return one entry per claim, using the claim number given. Use only candidate numbers listed under that claim. Never invent a number.",
   ].join("\n");
 }
@@ -39,7 +40,7 @@ export function buildPairUser(claims: PromptPairClaim[]): string {
     }
   }
   return [
-    "Match each claim to the candidate sentence that reports the same finding, or null.",
+    "Match each claim to the candidate sentence that reports this study's finding on the same outcome, or null.",
     dataBlock("article_data", claimLines.join("\n")),
     dataBlock("paper_data", candidateLines.join("\n")),
     "Respond with JSON only.",

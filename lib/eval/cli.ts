@@ -9,6 +9,7 @@ export type EvalArgs = {
   stratified: boolean;
   model: EvalModelKey;
   resume: boolean;
+  tag: string;
   systems: EvalSystemName[];
   delayMs: number;
   maxRequests: number;
@@ -31,6 +32,7 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
     stratified: false,
     model: "lite",
     resume: false,
+    tag: "v1",
     systems: [...SYSTEMS],
     delayMs: 4000,
     maxRequests: 10,
@@ -55,6 +57,11 @@ export function parseEvalArgs(argv: string[]): EvalArgs {
         break;
       case "--resume":
         args.resume = true;
+        break;
+      case "--tag":
+        if (!value || !/^[a-z0-9]+$/.test(value)) throw new Error("--tag must be lowercase letters and digits");
+        args.tag = value;
+        position += 1;
         break;
       case "--model":
         if (value !== "lite" && value !== "fallback") throw new Error("--model must be lite or fallback");

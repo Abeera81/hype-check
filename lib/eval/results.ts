@@ -31,6 +31,7 @@ export type StrengthSummary = {
 export type GroupSummary = {
   split: BenchmarkSplit;
   modelKey: string;
+  tag: string;
   modelIds: string[];
   n: number;
   systems: SystemSummary[];
@@ -41,6 +42,7 @@ export type GroupSummary = {
 export type RecordGroup = {
   split: BenchmarkSplit;
   modelKey: string;
+  tag: string;
   records: EvalRecord[];
 };
 
@@ -111,6 +113,7 @@ export function summarizeGroup(group: RecordGroup): GroupSummary {
   return {
     split: group.split,
     modelKey: group.modelKey,
+    tag: group.tag,
     modelIds,
     n: commonIds.length,
     systems,
@@ -155,7 +158,31 @@ function renderClasses(classes: ClassMetrics<EvalLabel>[]): string[] {
   return lines;
 }
 
-export type RenderMeta = { date: string };
+export type RenderMeta = { date: string; tuningLog?: string };
+
+function renderComparison(summaries: GroupSummary[]): string[] {
+  const lines: string[] = [];
+  const keys = [...new Set(summaries.map((summary) => `${summary.split}:${summary.modelKey}`))];
+  for (const key of keys) {
+    const group = summaries.filter((summary) => `${summary.split}:${summary.modelKey}` === key);
+    if (group.length < 2) continue;
+    lines.push(`## Run comparison: ${group[0].split} split, model ${group[0].modelKey}`, "");
+    lines.push(
+      "| Run | System | n | Accuracy | Macro-F1 | matches recall | exaggerates recall | downplays recall |",
+      "|---|---|---:|---:|---:|---:|---:|---:|",
+    );
+    for (const summary of group) {
+      const hype = summary.systems.find((system) => system.system === "hype");
+      if (!hype) continue;
+      const recall = (label: EvalLabel) => fixed(hype.classes.find((entry) => entry.label === label)?.recall ?? 0);
+      lines.push(
+        `| ${summary.tag} | Hype Check | ${hype.n} | ${percent(hype.accuracy)} | ${fixed(hype.macroF1)} | ${recall("matches")} | ${recall("exaggerates")} | ${recall("downplays")} |`,
+      );
+    }
+    lines.push("");
+  }
+  return lines;
+}
 
 export function renderResults(summaries: GroupSummary[], meta: RenderMeta): string {
   const lines: string[] = [
@@ -171,8 +198,18 @@ export function renderResults(summaries: GroupSummary[], meta: RenderMeta): stri
     lines.push("No evaluation runs found yet.", "");
   }
 
+  lines.push(...renderComparison(summaries));
+
+  if (summaries.some((summary) => summary.split === "train" && summary.tag !== "v1")) {
+    lines.push(
+      "The train split is a development set. Runs after v1 were produced after the rubric was revised using errors read from the train split, so their train numbers are development numbers, not held-out results.",
+      "",
+    );
+  }
+
   for (const summary of summaries) {
-    lines.push(`## ${summary.split} split, model ${summary.modelKey}`, "");
+    const role = summary.split === "train" ? "development set" : "held-out";
+    lines.push(`## ${summary.split} split (${role}), model ${summary.modelKey}, run ${summary.tag}`, "");
     lines.push(`- Rows evaluated by every listed system: **${summary.n}**`);
     lines.push(`- Model IDs: ${summary.modelIds.length > 0 ? summary.modelIds.map((id) => `\`${id}\``).join(", ") : "none"}`);
     lines.push(`- Systems with a model call: ${summary.limitedBy}`, "");
@@ -204,6 +241,10 @@ export function renderResults(summaries: GroupSummary[], meta: RenderMeta): stri
         );
       }
     }
+  }
+
+  if (meta.tuningLog && meta.tuningLog.trim() !== "") {
+    lines.push("## Tuning log", "", meta.tuningLog.trim(), "");
   }
 
   lines.push(

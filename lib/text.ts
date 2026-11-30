@@ -312,6 +312,46 @@ export function containsInteger(text: string, value: number): boolean {
   return extractIntegers(text).has(value);
 }
 
+const DECIMAL_NUMBER = /^\d+\.\d+$/;
+
+export function extractNumbers(text: string): Set<string> {
+  const found = new Set<string>();
+  for (const run of text.matchAll(NUMBER_RUN)) {
+    const token = run[0];
+    if (GROUPED_NUMBER.test(token)) {
+      found.add(token.replace(/\D/g, ""));
+      continue;
+    }
+    for (const piece of token.split(/[,    ]/)) {
+      if (DECIMAL_NUMBER.test(piece)) found.add(piece);
+      else if (/^\d{2,}$/.test(piece)) found.add(String(Number(piece)));
+    }
+  }
+  return found;
+}
+
+export function sharesNumber(a: string, b: string): boolean {
+  const first = extractNumbers(a);
+  if (first.size === 0) return false;
+  for (const value of extractNumbers(b)) {
+    if (first.has(value)) return true;
+  }
+  return false;
+}
+
+const BACKGROUND_PATTERNS: RegExp[] = [
+  /\b(?:previous|prior|earlier|recent|past)\s+(?:studies|research|work|trials|evidence|findings|reports?)\b/i,
+  /\b(?:has|have|had)\s+been\s+(?:shown|reported|suggested|demonstrated|proposed)\b/i,
+  /\bit\s+is\s+(?:well\s+)?(?:known|established|recognized|recognised)\b/i,
+  /\b(?:remains?|remained)\s+(?:unclear|unknown|uncertain|controversial|unexplored|poorly\s+understood)\b/i,
+  /\b(?:this\s+study|our\s+study|we)\s+aimed\s+to\b/i,
+];
+
+export function isBackgroundSentence(sentence: string): boolean {
+  const text = normalize(sentence);
+  return BACKGROUND_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 const GENERAL_ABBREVIATIONS = new Set([
   "e.g",
   "i.e",

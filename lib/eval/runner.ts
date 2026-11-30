@@ -68,8 +68,9 @@ export function runFilePath(
   split: BenchmarkSplit,
   system: EvalSystemName,
   modelKey: string,
+  tag = "v1",
 ): string {
-  const suffix = system === "majority" ? "" : `-${modelKey}`;
+  const suffix = system === "majority" ? "" : `-${modelKey}${tag === "v1" ? "" : `-${tag}`}`;
   return path.join(outDir, `${split}-${system}${suffix}.jsonl`);
 }
 

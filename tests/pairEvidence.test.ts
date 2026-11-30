@@ -54,7 +54,7 @@ describe("pairEvidence", () => {
     expect(result.pairs.map((pair) => pair.paperSentence?.index ?? null)).toEqual([0, 2, null]);
     expect(result.pairs[0].quote).toEqual({ text: texts[0][0], source: "paper", section: "abstract" });
     expect(result.pairs[2].paperSentence).toBeNull();
-    expect(result.pairs[2].candidates).toEqual([]);
+    expect(result.pairs[2].candidates.map((candidate) => candidate.index)).toEqual([0]);
     expect(result.droppedIndices).toBe(0);
     expect(result.droppedQuotes).toBe(0);
   });
@@ -66,7 +66,7 @@ describe("pairEvidence", () => {
     expect(user).toContain("<article_data>");
     expect(user).toContain("[0] Coffee slashes your risk of dying early");
     expect(user).toContain("[1] Tea protects your heart");
-    expect(user).not.toContain("Astronauts");
+    expect(user).toContain("[2] Astronauts grow taller in orbit");
     expect(user).toContain("## Candidates for claim 0");
     expect(user).toContain("## Candidates for claim 1");
     expect(user).toContain("[0] Coffee drinkers had lower all-cause mortality than non-drinkers.");
@@ -114,7 +114,7 @@ describe("pairEvidence", () => {
       {
         pairs: [
           { claim: 0, best: 4 },
-          { claim: 1, best: 0 },
+          { claim: 1, best: 4 },
         ],
       },
     ]);
@@ -128,7 +128,7 @@ describe("pairEvidence", () => {
     const { client } = scriptedClient([
       {
         pairs: [
-          { claim: 2, best: 0 },
+          { claim: 5, best: 0 },
           { claim: 9, best: 0 },
           { claim: 0, best: 0 },
           { claim: 0, best: 3 },
@@ -143,7 +143,15 @@ describe("pairEvidence", () => {
 
   it("makes no model call when no claim has any candidate", async () => {
     const { client, generate } = scriptedClient([{ pairs: [] }]);
-    const result = await pairEvidence([{ id: "x", text: "Astronauts grow taller in orbit" }], paper, deps(client));
+    const withoutAnchors = {
+      sections: { methods: texts[1][0], results: texts[2][0], other: texts[4][0] },
+      sentences: sentences.filter((sentence) => ["methods", "results", "other"].includes(sentence.section)),
+    };
+    const result = await pairEvidence(
+      [{ id: "x", text: "Astronauts grow taller in orbit" }],
+      withoutAnchors,
+      deps(client),
+    );
     expect(generate).not.toHaveBeenCalled();
     expect(result.model).toBeNull();
     expect(result.pairs[0].paperSentence).toBeNull();
@@ -156,7 +164,7 @@ describe("pairEvidence", () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it("limits candidates per claim to five", async () => {
+  it("limits candidates per claim to eight", async () => {
     const many: PaperSentence[] = Array.from({ length: 10 }, (_, index) => ({
       index,
       section: "results",
@@ -170,7 +178,7 @@ describe("pairEvidence", () => {
       { sections: { results: many.map((s) => s.text).join(" ") }, sentences: many },
       deps(client),
     );
-    expect(result.pairs[0].candidates).toHaveLength(5);
+    expect(result.pairs[0].candidates).toHaveLength(8);
   });
 
   it("prefers abstract, results and conclusion sections over discussion", () => {
