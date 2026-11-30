@@ -209,7 +209,7 @@ describe("real client wiring", () => {
     expect(() => createGeminiClient({})).toThrow(GeminiError);
   });
 
-  it("calls the SDK with JSON mode, a JSON schema and temperature 0", async () => {
+  it("calls the SDK with JSON mode, a JSON schema and a thinking level, without temperature", async () => {
     generateContent.mockResolvedValue({ text: '{"ok":true}' });
     const client = createGeminiClient(TEST_ENV);
     const jsonSchema = toJsonSchema(schema);
@@ -219,6 +219,7 @@ describe("real client wiring", () => {
       system: "sys",
       user: "usr",
       jsonSchema,
+      thinkingLevel: "low",
       signal: controller.signal,
     });
     expect(text).toBe('{"ok":true}');
@@ -227,17 +228,38 @@ describe("real client wiring", () => {
       contents: "usr",
       config: {
         systemInstruction: "sys",
-        temperature: 0,
+        thinkingConfig: { thinkingLevel: "LOW" },
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
         abortSignal: controller.signal,
       },
     });
+    const config = generateContent.mock.calls[0][0].config as Record<string, unknown>;
+    expect(config).not.toHaveProperty("temperature");
+  });
+
+  it.each([
+    ["minimal", "MINIMAL"],
+    ["low", "LOW"],
+    ["medium", "MEDIUM"],
+    ["high", "HIGH"],
+  ])("maps the %s thinking level to the SDK value", async (level, expected) => {
+    generateContent.mockResolvedValue({ text: "{}" });
+    const client = createGeminiClient(TEST_ENV);
+    await client.generate({
+      model: "m",
+      system: "s",
+      user: "u",
+      jsonSchema: {},
+      thinkingLevel: level as "minimal" | "low" | "medium" | "high",
+    });
+    const config = generateContent.mock.calls[0][0].config as { thinkingConfig: { thinkingLevel: string } };
+    expect(config.thinkingConfig.thinkingLevel).toBe(expected);
   });
 
   it("returns an empty string when the SDK has no text", async () => {
     generateContent.mockResolvedValue({ text: undefined });
     const client = createGeminiClient(TEST_ENV);
-    expect(await client.generate({ model: "m", system: "s", user: "u", jsonSchema: {} })).toBe("");
+    expect(await client.generate({ model: "m", system: "s", user: "u", jsonSchema: {}, thinkingLevel: "low" })).toBe("");
   });
 });

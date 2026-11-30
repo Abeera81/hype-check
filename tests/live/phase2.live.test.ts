@@ -15,6 +15,7 @@ const fixtures = path.join(__dirname, "..", "fixtures");
 type RequestRecord = {
   n: number;
   model: string;
+  thinkingLevel: string;
   isRetryAfterRejection: boolean;
   rejectionNote?: string;
   durationMs?: number;
@@ -36,6 +37,7 @@ function guarded(client: GeminiClient) {
       const record: RequestRecord = {
         n: state.requests,
         model: request.model,
+        thinkingLevel: request.thinkingLevel,
         isRetryAfterRejection: markerAt >= 0,
         rejectionNote: markerAt >= 0 ? request.user.slice(markerAt, markerAt + 800) : undefined,
       };
@@ -130,6 +132,12 @@ describe.skipIf(process.env.RUN_LIVE !== "1")("Phase 2 live smoke (real Gemini A
           droppedQuotes: claims.droppedQuotes,
           droppedIndices: claims.droppedIndices,
           articleTitle: title,
+          captured: {
+            headline: claims.claims.some((claim) => claim.articleSentence.text === title),
+            adviceDoctors: claims.claims.some((claim) => /Doctors should tell patients/.test(claim.articleSentence.text) && claim.isAdvice),
+            adviceSwitch: claims.claims.some((claim) => /switch your breakfast/.test(claim.articleSentence.text) && claim.isAdvice),
+            opening: claims.claims.some((claim) => /protects you from an early death/.test(claim.articleSentence.text)),
+          },
           claims: claims.claims,
         };
         flush();

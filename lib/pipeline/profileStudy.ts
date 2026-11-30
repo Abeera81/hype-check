@@ -114,6 +114,7 @@ export async function profileStudy(
 
   const { data, modelId } = await generateJson({
     model: "lite",
+    stage: "profileStudy",
     system: buildProfileSystem(),
     user: buildProfileUser(
       selected.map((sentence) => ({

@@ -57,6 +57,7 @@ export async function extractClaims(
 
   const { data, modelId } = await generateJson({
     model: "main",
+    stage: "extractClaims",
     system: buildClaimsSystem(),
     user: buildClaimsUser(candidates.map(({ id, text }) => ({ id, text }))),
     schema: claimsOutputSchema,

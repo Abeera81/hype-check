@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractClaims, MAX_CLAIMS } from "@/lib/pipeline/extractClaims";
 import { ingestArticle } from "@/lib/pipeline/ingestArticle";
-import { buildClaimsSystem } from "@/lib/prompts/extractClaims";
+import { buildClaimsSystem, claimsOutputSchema } from "@/lib/prompts/extractClaims";
 import { deps, scriptedClient } from "./helpers/geminiMock";
 
 const raw = readFileSync(path.join(__dirname, "fixtures", "articles", "coffee-news.txt"), "utf8");
@@ -174,5 +174,46 @@ describe("extractClaims", () => {
     await extractClaims(input, deps(client));
     expect(requests[0].user.match(/<\/article_data>/g)).toHaveLength(1);
     expect(requests[0].user).toContain("&lt;/article_data>");
+  });
+});
+
+describe("extractClaims prompt rules", () => {
+  const system = buildClaimsSystem();
+
+  it("requires the headline to be evaluated first and includes implied claims", () => {
+    expect(system).toMatch(/always evaluate item 0 first/i);
+    expect(system).toContain("protects you");
+    expect(system).toContain("cuts risk");
+    expect(system).toContain("the secret to");
+    expect(system).toMatch(/question headline counts/i);
+  });
+
+  it("requires on-topic advice sentences with isAdvice true", () => {
+    for (const word of ["should", "try", "consider", "avoid", "drink", "eat", "start", "stop"]) {
+      expect(system).toContain(word);
+    }
+    expect(system).toMatch(/must be included with isAdvice true/i);
+  });
+
+  it("prefers the most strongly worded sentences when there are more than 8", () => {
+    expect(system).toMatch(/more than 8 sentences qualify/i);
+    expect(system).toMatch(/most strongly worded/i);
+  });
+
+  it("includes a few-shot example built from invented sentences", () => {
+    expect(system).toContain("Example (invented sentences");
+    expect(system).toContain("Blueberries");
+    const fixtureWords = ["coffee", "tea ", "Biobank", "BMC", "Morgan"];
+    for (const word of fixtureWords) expect(system.toLowerCase()).not.toContain(word.toLowerCase());
+  });
+
+  it("gives an example answer that is valid for the output schema and matches its own list", () => {
+    const answer = system.match(/Correct answer: (\{.*\})/)?.[1];
+    expect(answer).toBeDefined();
+    const parsed = claimsOutputSchema.parse(JSON.parse(answer as string));
+    const ids = parsed.claims.map((claim) => claim.id);
+    expect(ids).toEqual([2, 0, 3]);
+    expect(parsed.claims.find((claim) => claim.id === 3)?.isAdvice).toBe(true);
+    for (const id of ids) expect(system).toContain(`[${id}] `);
   });
 });

@@ -1,7 +1,16 @@
-import { ApiError, GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI, type ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 
 export type ModelTier = "main" | "lite";
+
+export type ThinkingEffort = "minimal" | "low" | "medium" | "high";
+
+export const MODEL_SETTINGS: Record<ModelTier, { thinkingLevel: ThinkingEffort; requestTimeoutMs: number }> = {
+  main: { thinkingLevel: "low", requestTimeoutMs: 45000 },
+  lite: { thinkingLevel: "minimal", requestTimeoutMs: 30000 },
+};
+
+export const STAGE_DEADLINE_MS = 75000;
 
 export type GeminiErrorCode =
   | "config_missing"
@@ -11,11 +20,13 @@ export type GeminiErrorCode =
 
 export class GeminiError extends Error {
   readonly code: GeminiErrorCode;
+  readonly stage?: string;
 
-  constructor(code: GeminiErrorCode, message: string, cause?: unknown) {
+  constructor(code: GeminiErrorCode, message: string, cause?: unknown, stage?: string) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = "GeminiError";
     this.code = code;
+    this.stage = stage;
   }
 }
 
@@ -26,11 +37,19 @@ class RequestTimeoutError extends Error {
   }
 }
 
+class StageDeadlineError extends Error {
+  constructor() {
+    super("Stage deadline reached");
+    this.name = "StageDeadlineError";
+  }
+}
+
 export type GeminiRequest = {
   model: string;
   system: string;
   user: string;
   jsonSchema: unknown;
+  thinkingLevel: ThinkingEffort;
   signal?: AbortSignal;
 };
 
@@ -49,13 +68,17 @@ export type GenerateDeps = {
   limiter?: Limiter;
   fallback?: boolean;
   requestTimeoutMs?: number;
+  stageDeadlineMs?: number;
+  thinkingLevel?: ThinkingEffort;
 };
 
 export type GenerateJsonOptions<Schema extends z.ZodType> = {
   model: ModelTier;
+  stage?: string;
   system: string;
   user: string;
   schema: Schema;
+  thinkingLevel?: ThinkingEffort;
   deps?: GenerateDeps;
 };
 
@@ -67,7 +90,6 @@ export type GenerateJsonResult<Schema extends z.ZodType> = {
 
 export const BACKOFF_MS = [1000, 2000, 4000];
 export const MAX_CONCURRENCY = 2;
-export const REQUEST_TIMEOUT_MS = 30000;
 const SERVER_RETRIES_BEFORE_NEXT_MODEL = 1;
 const MAX_ISSUE_CHARS = 600;
 
@@ -105,7 +127,7 @@ export function createGeminiClient(env: Env = process.env): GeminiClient {
         contents: request.user,
         config: {
           systemInstruction: request.system,
-          temperature: 0,
+          thinkingConfig: { thinkingLevel: request.thinkingLevel.toUpperCase() as ThinkingLevel },
           responseMimeType: "application/json",
           responseJsonSchema: request.jsonSchema,
           abortSignal: request.signal,
@@ -170,22 +192,29 @@ function classify(error: unknown): { kind: FailureKind; status?: number } {
   return { kind: "fatal", status };
 }
 
-async function timedCall(
-  client: GeminiClient,
-  request: GeminiRequest,
-  timeoutMs: number,
-  limiter: Limiter,
-): Promise<string> {
-  return limiter(async () => {
+type Runtime = {
+  client: GeminiClient;
+  sleep: (ms: number) => Promise<void>;
+  limiter: Limiter;
+  timeoutMs: number;
+  deadlineAt: number;
+};
+
+async function timedCall(runtime: Runtime, request: GeminiRequest): Promise<string> {
+  return runtime.limiter(async () => {
+    const remaining = runtime.deadlineAt - Date.now();
+    if (remaining <= 0) throw new StageDeadlineError();
+    const limitedByDeadline = remaining <= runtime.timeoutMs;
+    const timeoutMs = limitedByDeadline ? remaining : runtime.timeoutMs;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
-        reject(new RequestTimeoutError(timeoutMs));
+        reject(limitedByDeadline ? new StageDeadlineError() : new RequestTimeoutError(timeoutMs));
       }, timeoutMs);
     });
-    const call = client.generate({ ...request, signal: controller.signal });
+    const call = runtime.client.generate({ ...request, signal: controller.signal });
     call.catch(() => undefined);
     try {
       return await Promise.race([call, deadline]);
@@ -197,13 +226,6 @@ async function timedCall(
 
 type ModelOutcome = { ok: true; text: string } | { ok: false; kind: FailureKind; error: unknown };
 
-type Runtime = {
-  client: GeminiClient;
-  sleep: (ms: number) => Promise<void>;
-  limiter: Limiter;
-  timeoutMs: number;
-};
-
 async function attemptModel(
   runtime: Runtime,
   request: GeminiRequest,
@@ -212,12 +234,16 @@ async function attemptModel(
   const maxServerRetries = isLast ? BACKOFF_MS.length : SERVER_RETRIES_BEFORE_NEXT_MODEL;
   let serverRetries = 0;
   let quotaRetries = 0;
+  const backoff = async (delayMs: number) => {
+    if (Date.now() + delayMs >= runtime.deadlineAt) throw new StageDeadlineError();
+    await runtime.sleep(delayMs);
+  };
   for (;;) {
     try {
-      const text = await timedCall(runtime.client, request, runtime.timeoutMs, runtime.limiter);
+      const text = await timedCall(runtime, request);
       return { ok: true, text };
     } catch (error) {
-      if (error instanceof GeminiError) throw error;
+      if (error instanceof GeminiError || error instanceof StageDeadlineError) throw error;
       const { kind, status } = classify(error);
       if (kind === "fatal") {
         throw new GeminiError("ai_unavailable", `Gemini rejected the request (status ${status})`, error);
@@ -225,11 +251,11 @@ async function attemptModel(
       if (kind === "missing_model") return { ok: false, kind, error };
       if (kind === "quota") {
         if (quotaRetries >= BACKOFF_MS.length) return { ok: false, kind, error };
-        await runtime.sleep(BACKOFF_MS[quotaRetries]);
+        await backoff(BACKOFF_MS[quotaRetries]);
         quotaRetries += 1;
       } else {
         if (serverRetries >= maxServerRetries) return { ok: false, kind, error };
-        await runtime.sleep(BACKOFF_MS[serverRetries]);
+        await backoff(BACKOFF_MS[serverRetries]);
         serverRetries += 1;
       }
     }
@@ -270,23 +296,46 @@ export async function generateJson<Schema extends z.ZodType>(
   const deps = options.deps ?? {};
   const env = deps.env ?? process.env;
   const chain = resolveModelChain(options.model, env, deps.fallback ?? true);
+  const settings = MODEL_SETTINGS[options.model];
+  const stage = options.stage ?? options.model;
+  const stageDeadlineMs = deps.stageDeadlineMs ?? STAGE_DEADLINE_MS;
   const runtime: Runtime = {
     client: deps.client ?? (sharedClient ??= createGeminiClient(env)),
     sleep: deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
     limiter: deps.limiter ?? sharedLimiter,
-    timeoutMs: deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS,
+    timeoutMs: deps.requestTimeoutMs ?? settings.requestTimeoutMs,
+    deadlineAt: Date.now() + stageDeadlineMs,
   };
   const jsonSchema = toJsonSchema(options.schema);
+  const thinkingLevel = options.thinkingLevel ?? deps.thinkingLevel ?? settings.thinkingLevel;
 
   let user = options.user;
   let startIndex = 0;
   let lastFailure = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { text, modelIndex } = await generateAcrossChain(runtime, chain, startIndex, {
-      system: options.system,
-      user,
-      jsonSchema,
-    });
+    let generated: { text: string; modelIndex: number };
+    try {
+      generated = await generateAcrossChain(runtime, chain, startIndex, {
+        system: options.system,
+        user,
+        jsonSchema,
+        thinkingLevel,
+      });
+    } catch (error) {
+      if (error instanceof StageDeadlineError) {
+        throw new GeminiError(
+          "ai_unavailable",
+          `The ${stage} stage exceeded its ${Math.round(stageDeadlineMs / 1000)} s deadline`,
+          error,
+          stage,
+        );
+      }
+      if (error instanceof GeminiError && error.stage === undefined) {
+        throw new GeminiError(error.code, error.message, error.cause, stage);
+      }
+      throw error;
+    }
+    const { text, modelIndex } = generated;
     startIndex = modelIndex;
 
     let failure: z.ZodError | SyntaxError;
@@ -302,5 +351,10 @@ export async function generateJson<Schema extends z.ZodType>(
     lastFailure = describeFailure(failure);
     user = `${options.user}\n\nYour previous response was rejected because it did not match the required JSON schema:\n${lastFailure}\nReturn only valid JSON that matches the schema.`;
   }
-  throw new GeminiError("invalid_output", `The model returned invalid output twice: ${lastFailure}`);
+  throw new GeminiError(
+    "invalid_output",
+    `The model returned invalid output twice: ${lastFailure}`,
+    undefined,
+    stage,
+  );
 }

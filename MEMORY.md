@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 2 code complete and passing offline (259 tests); live smoke only partly passing
-- Current phase: 2 of 7 in progress (Gemini client with timeout and model fallback chain, prompts, profileStudy, extractClaims, verifyQuotes)
-- Next step: decide how to get a good live claims run (see Phase 2 Notes), run it, then commit "Phase 2: live smoke passing"
-- Blocked by: both flash models (GEMINI_MODEL_MAIN, GEMINI_MODEL_FALLBACK) fail the claims request live (503 or 30 s timeout); live request budget for 2026-11-30 is spent
+- Current task: Phase 2 code complete and passing offline (280 tests); live smoke passes for profile (lite) and claims (lite, pinned) but not for claims on the main tier
+- Current phase: 2 of 7 in progress (Gemini client with thinking levels, timeouts, stage deadline and model fallback chain, prompts, profileStudy, extractClaims, verifyQuotes)
+- Next step: get one live claims answer from GEMINI_MODEL_MAIN or GEMINI_MODEL_FALLBACK (one live request left of the 4 granted on 2026-11-30), or decide to run claims on lite; then commit "Phase 2: live smoke passing"
+- Blocked by: gemini-3.8-flash (GEMINI_MODEL_MAIN) returned 503 "high demand" on every live claims request, now also with thinking level low; the fallback gemini-3.6-flash has only been tried before the thinking change
 
 ## Decisions
 
@@ -46,11 +46,12 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 ## Phase 2 Notes
 
 - Live results 2026-11-30 (10 real requests in total): profileStudy on the lite model worked first try (1.9 s, valid JSON, schema accepted); the exact response is saved as `tests/fixtures/gemini/profile-coffee-response.json` with a regression test. extractClaims on the main model (gemini-3.8-flash) got 503 UNAVAILABLE ("This model is currently experiencing high demand") on 4 of 5 requests and a 30 s timeout on the fifth; the fallback (gemini-3.6-flash) also timed out at 30 s. Not a 429 and not a schema problem. extractClaims pinned to the lite model (gemini-3.5-flash-lite) passed in 1.5 s with 4 valid verbatim claims and 0 dropped, so the claims prompt, schema and parsing work live.
-- Lite claims quality gap: it picked 4 findings sentences but skipped the headline, the article's most causal opening sentence ("Drinking coffee and tea every day protects you from an early death...") and both advice sentences. Do not use lite for claims without prompt work and an eval; the product depends on catching overstated claims.
+- Claims prompt v2 (headline rule, advice rule, strongest-wording preference, invented few-shot example): with the old prompt the lite model skipped the headline, the most causal opening sentence and both advice sentences. With v2 (live, lite pinned, 1.3 s, 8 claims, 0 dropped) it captured the headline, the opening sentence ("protects you from an early death") and both advice sentences with isAdvice true. It still skipped "The findings mean that coffee and tea are good for everyone's heart" (a strong causal sentence) while keeping weaker findings sentences, so the cap-8 "most strongly worded" preference is not reliable on lite. Judge claims quality in the Phase 3 eval before trusting lite for this stage.
+- Gemini 3.x settings (`MODEL_SETTINGS` in `lib/gemini.ts`): no temperature; `thinkingConfig.thinkingLevel` is "low" for the main tier and "minimal" for lite (overridable per call or via deps); request timeout 45 s main, 30 s lite; 75 s stage deadline across the whole fallback chain, after which `generateJson` throws `ai_unavailable` with `stage` set to the stage name (`profileStudy`, `extractClaims`) so the UI can show partial results. The level follows the requested tier even when a fallback model answers.
 - Model chain (`lib/gemini.ts`): main tier tries GEMINI_MODEL_MAIN, then GEMINI_MODEL_FALLBACK, then GEMINI_MODEL_LITE; lite tier tries LITE then FALLBACK; missing fallback means a shorter chain, duplicates dropped. Per model: 429 uses the 1/2/4 s backoff; 5xx or a 30 s timeout gets one retry (the last model in the chain gets three); 404 moves on; other 4xx throw `ai_unavailable` at once. `generateJson` returns `modelId` (the model that answered) and `fallbackUsed`; the stage results already expose it as `model` for `meta.models`. `deps.fallback: false` pins one model; the Phase 3 eval runner must use it. Worst case when every model fails is 8 requests and roughly 4 minutes, which needs a UI progress state or a lower overall deadline.
 - The live test (`tests/live/phase2.live.test.ts`) is skipped unless `RUN_LIVE=1`; `LIVE_MAX_REQUESTS` caps total requests (retries included), `LIVE_STAGES` picks `profile`, `claims` or both, and a recorder writes per-request model, status, duration and raw response to `LIVE_OUTPUT_FILE`.
 - Sentence numbering: paper prompts use the original `PaperSentence.index`; article prompts use `sentence.index + 1`, with id 0 reserved for a title that is not already a body sentence.
-- Live test switches: `LIVE_STAGES` (profile, claims), `LIVE_MAX_REQUESTS` (hard cap, retries included), `LIVE_CLAIMS_MODEL=lite` (pins claims to the lite model, fallback off), `LIVE_OUTPUT_FILE`. Raw recorder output from this session is in `eval/runs/phase2-live*.json` (gitignored).
+- Live test switches: `LIVE_STAGES` (profile, claims), `LIVE_MAX_REQUESTS` (hard cap, retries included), `LIVE_CLAIMS_MODEL=lite` (pins claims to the lite model, fallback off), `LIVE_OUTPUT_FILE`. The report also has a `captured` block (headline, opening sentence, both advice sentences). Raw recorder output from this session is in `eval/runs/phase2-live*.json` (gitignored).
 
 ## Known Issues
 
