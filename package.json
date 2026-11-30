@@ -1,0 +1,38 @@
+{
+  "name": "hype-check",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test:e2e": "playwright test",
+    "eval:fetch": "node scripts/fetch-benchmark.mjs",
+    "eval": "node scripts/run-eval.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "@mozilla/readability": "^0.6.0",
+    "fast-xml-parser": "^5.12.1",
+    "linkedom": "^0.18.15",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}
