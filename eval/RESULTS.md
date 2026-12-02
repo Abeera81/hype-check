@@ -1,6 +1,6 @@
 # Benchmark results
 
-Generated 2026-11-30 by `npm run eval:results` from `eval/runs/*.jsonl`.
+Generated 2026-12-02 by `npm run eval:results` from `eval/runs/*.jsonl`.
 
 Benchmark: copenlu/scientific-exaggeration-detection (GPL-3.0). The data is never committed; this file holds aggregates only. The benchmark label `same` is reported as `matches`.
 
@@ -14,11 +14,13 @@ The test split is held out: it is run once per final configuration and was never
 - Model IDs: `gemini-3.5-flash-lite`
 - Systems with a model call: hype and zeroshot
 
-| System | n | Accuracy | Macro-F1 | No label |
-|---|---:|---:|---:|---:|
-| Majority class | 563 | 61.3% | 0.253 | 0 |
-| Zero-shot direct label | 563 | 57.2% | 0.363 | 0 |
-| Hype Check (rate, then compare in code) | 563 | 64.1% | 0.583 | 0 |
+| System | n | Accuracy | Accuracy 95% CI | Macro-F1 | Macro-F1 95% CI | No label |
+|---|---:|---:|---:|---:|---:|---:|
+| Majority class | 563 | 61.3% | 57.2% to 65.2% | 0.253 | 0.243 to 0.263 | 0 |
+| Zero-shot direct label | 563 | 57.2% | 53.1% to 61.3% | 0.363 | 0.329 to 0.400 | 0 |
+| Hype Check (rate, then compare in code) | 563 | 64.1% | 60.0% to 68.0% | 0.583 | 0.537 to 0.625 | 0 |
+
+Paired difference, Hype Check minus zero-shot (same rows, 1,000 bootstrap resamples, seed 42): macro-F1 +0.220 (95% CI +0.166 to +0.271); accuracy +6.9 pts (95% CI +1.8 pts to +12.1 pts).
 
 Majority class: 3-way label (rows gold, columns predicted)
 
@@ -104,11 +106,13 @@ The train split was used to write and tune the rating rubric (see the tuning log
 - Model IDs: `gemini-3.5-flash-lite`
 - Systems with a model call: hype and zeroshot
 
-| System | n | Accuracy | Macro-F1 | No label |
-|---|---:|---:|---:|---:|
-| Majority class | 100 | 61.0% | 0.253 | 0 |
-| Zero-shot direct label | 100 | 57.0% | 0.374 | 0 |
-| Hype Check (rate, then compare in code) | 100 | 64.0% | 0.605 | 0 |
+| System | n | Accuracy | Accuracy 95% CI | Macro-F1 | Macro-F1 95% CI | No label |
+|---|---:|---:|---:|---:|---:|---:|
+| Majority class | 100 | 61.0% | 51.0% to 70.0% | 0.253 | 0.225 to 0.275 | 0 |
+| Zero-shot direct label | 100 | 57.0% | 48.0% to 67.0% | 0.374 | 0.299 to 0.449 | 0 |
+| Hype Check (rate, then compare in code) | 100 | 64.0% | 54.0% to 73.0% | 0.605 | 0.499 to 0.707 | 0 |
+
+Paired difference, Hype Check minus zero-shot (same rows, 1,000 bootstrap resamples, seed 42): macro-F1 +0.231 (95% CI +0.107 to +0.363); accuracy +7.0 pts (95% CI -6.0 pts to +21.0 pts).
 
 Majority class: 3-way label (rows gold, columns predicted)
 
@@ -183,11 +187,13 @@ abstract_strength (rows gold, columns predicted)
 - Model IDs: `gemini-3.5-flash-lite`
 - Systems with a model call: hype and zeroshot
 
-| System | n | Accuracy | Macro-F1 | No label |
-|---|---:|---:|---:|---:|
-| Majority class | 100 | 61.0% | 0.253 | 0 |
-| Zero-shot direct label | 100 | 57.0% | 0.374 | 0 |
-| Hype Check (rate, then compare in code) | 100 | 73.0% | 0.663 | 0 |
+| System | n | Accuracy | Accuracy 95% CI | Macro-F1 | Macro-F1 95% CI | No label |
+|---|---:|---:|---:|---:|---:|---:|
+| Majority class | 100 | 61.0% | 51.0% to 70.0% | 0.253 | 0.225 to 0.275 | 0 |
+| Zero-shot direct label | 100 | 57.0% | 48.0% to 67.0% | 0.374 | 0.299 to 0.449 | 0 |
+| Hype Check (rate, then compare in code) | 100 | 73.0% | 65.0% to 81.0% | 0.663 | 0.551 to 0.763 | 0 |
+
+Paired difference, Hype Check minus zero-shot (same rows, 1,000 bootstrap resamples, seed 42): macro-F1 +0.289 (95% CI +0.167 to +0.413); accuracy +16.0 pts (95% CI +4.0 pts to +28.0 pts).
 
 Majority class: 3-way label (rows gold, columns predicted)
 
@@ -305,7 +311,7 @@ fcddd6999e855425  scripts/run-eval.ts
 ## Limitations
 
 - Single model: every Hype Check and zero-shot number comes from one small, fast model with minimal thinking (the model IDs are listed with each table). Larger models may behave differently, and the zero-shot baseline may gain more from a larger model than Hype Check does.
-- Sample size: the test split has 563 rows and the train split 100. One row moves the 100-row accuracy by a full point. No confidence intervals are reported, so treat differences of a few points as noise.
+- Sample size: the test split has 563 rows and the train split 100. One row moves the 100-row accuracy by a full point. Confidence intervals are 95% percentile bootstrap intervals over rows (1,000 resamples, fixed seed). They cover sampling noise only, not run-to-run model variation; treat differences that fall inside them as noise.
 - Train-tuned rubric: the Hype Check rating rubric was tuned in one pass on errors read from the train split. The zero-shot prompt was written once and never tuned. That asymmetry favors Hype Check, and the train numbers for Hype Check are optimistic. The test split was not used for tuning.
 - Non-determinism: a fixed generation seed is sent, but the API does not guarantee identical output, and thinking is enabled at a minimal level, so a rerun can change a few rows. Each configuration was run once.
 - Macro-F1 averages the F1 of each label, counting zero for a label that is never predicted or never present. "No label" counts rows where a system produced no usable label; they count as wrong.

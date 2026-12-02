@@ -551,7 +551,11 @@ describe("results", () => {
     expect(markdown).toContain("The test split has not been run yet.");
     expect(markdown).toContain("`model-x`");
     expect(markdown).toContain("| Majority class | 6 | 33.3% | ");
-    expect(markdown).toContain("| Hype Check (rate, then compare in code) | 6 | 100.0% | 1.000 |");
+    expect(markdown).toMatch(
+      /\| Hype Check \(rate, then compare in code\) \| 6 \| 100\.0% \| 100\.0% to 100\.0% \| 1\.000 \| [01]\.\d{3} to 1\.000 \|/,
+    );
+    expect(markdown).toContain("Accuracy 95% CI");
+    expect(markdown).toContain("Paired difference, Hype Check minus zero-shot");
     expect(markdown).toContain("rows gold, columns predicted");
     expect(markdown).toContain("press_release_strength");
     expect(markdown).toContain("## Limitations");

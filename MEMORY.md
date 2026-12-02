@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 3.2 complete; the held-out test split has been run once on the frozen configuration
-- Current phase: 3 of 7 done; next is Phase 4 — distortion flags, calibrated headline, results UI (F6, F7), TechDesign §10
-- Next step: propose the Phase 4 plan, wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
-- Blocked by: none. Live budget for Phase 3.2 was 130 requests; 115 used
+- Current task: Phase 4a (backend only) complete: advice handling, distortion flags, calibrated headline, runAnalysis, /api/analyze
+- Current phase: 4a done; next is Phase 4b — results UI and wiring the page to /api/analyze (F6, F7 display), TechDesign §10
+- Next step: propose the Phase 4b plan (UI), wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
+- Blocked by: none. Phase 4a live budget was 10 requests; 8 used
 
 ## Decisions
 
@@ -82,6 +82,17 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - Results layout (`eval/RESULTS.md`): headline test-split results first, then the train split labeled as the tuning set (with the v1 to v2 comparison), then the tuning log and freeze record, then limitations. Run files may use hyphenated tags (`train-hype-lite-v2.jsonl`, `test-hype-lite-v2-test.jsonl`); `parseRunFileName` in `lib/eval/runner.ts` is the single parser.
 - A test-split rerun costs about 115 requests per configuration. Do not rerun it to chase a better number; if a prompt, rubric or the model changes, record the change and run once more under a new tag.
 
+## Phase 4a Notes
+
+- Schemas: the frozen `lib/schemas.ts` is unchanged. New shapes live in `lib/analysisSchemas.ts`: claims gain label `advice`, nullable `articleStrength`, `isAdvice` and `context`; the result adds `stageErrors`, `candidates`, `chosenCandidate`, `fullTextStatus`, `textSource`, `source`, `meta.timingsMs`, `meta.requests`; `calibratedHeadline` may be null. The request schema (`analyzeRequestSchema`) holds the body limits (article 60k, paper 200k, body 300k bytes).
+- Advice (`lib/pipeline/advice.ts`): advice claims are never paired, rated or labeled exaggerates/matches/downplays. Recommendation sentences are paper sentences matching the word list, outside methods, introduction and limitations, not background, and not caution phrases ("should be interpreted", "limitations", "further research"). None: flag `advice_not_in_paper` with the advice sentence. Some: label `advice` with the BM25-closest recommendation as `context`, no verdict. The coffee paper has no recommendation, so both coffee advice claims get the flag.
+- Distortions (`lib/pipeline/detectDistortions.ts`) are pure code; every flag's evidence goes through verifyQuotes (dropped quotes counted, a flag with no verified quote is dropped). animal_to_human uses claim.mentionsHumans OR a human-word check, and is skipped when the article sentence itself says mice/rats/cells. Deviation from TechDesign §4: dropped_hedge also requires that the article is not rated at or below the paper (otherwise plain statistics like "22 percent lower risk" were flagged as dropped hedges while labeled matches).
+- Calibrate (`lib/pipeline/calibrate.ts`): one lite rewrite call returns {headline, exposure, outcome}; the rewrite is re-rated with the frozen rubric (`rateStrength`, role article); above target, a rewrite with a number not in the paper, or an unrated rewrite counts as a failed attempt; one retry with a note; then the template "[Design] study links [exposure] to [outcome]" (target 0: "examined X and Y") when exposure and outcome words (stemmed) all appear in the paper, else "[Design] study in [population]". Target strength is the paired conclusion rating for a headline claim, else the last abstract sentence (rated in the same paper batch as the pairs, so no extra request). profileStudy prompt was not changed. A failed rewrite call uses the code-only degraded headline when the profile succeeded.
+- runAnalysis (`lib/pipeline/runAnalysis.ts`, re-exported from `lib/pipeline/index.ts`): ingest, resolve (typed errors thrown), then profileStudy and extractClaims in parallel, then pair (non-advice claims), rate (claims + paired sentences + target in one paper batch), advice and compare in code, distortions, calibrate. Every stage is timed in meta.timingsMs; a failing stage after resolve becomes a stageErrors entry and the rest continues (profile failure gives a not_stated profile). quota_exhausted and config_missing abort the whole request. A 100 s budget skips remaining AI stages with code time_budget. candidateIndex re-extracts the article's identifier list and uses that option as the paper id.
+- Route: `app/api/analyze/route.ts` is thin (nodejs, maxDuration 120) over `lib/analyzeHandler.ts`; errors map in `lib/analyzeErrors.ts` (fetch_blocked 422 paste text; quota_exhausted 429 demo examples; no_identifier 422, not_found 404 with candidates, lookup_failed 502; ai_unavailable 503; invalid_output 502; others 500 generic). Rate limit `lib/rateLimit.ts`: 10/min per x-forwarded-for, in memory, sliding window, so on serverless it is per instance and best effort. Only error class names and codes are logged, never article text or keys.
+- Live (coffee fixture, real Gemini lite, Europe PMC mocked from fixtures): 8 requests (7 stages + 1 pairing re-ask), 8.8 s wall. Stage times: profile 2.7 s, claims 1.9 s, pair 2.5 s (2 calls), rate 1.7 s (3 calls incl. one rate for the paper side), calibrate 1.8 s. 4 factual claims paired (2 exaggerates, 2 matches), 1 unpaired ("good for everyone's heart"), 2 advice claims flagged advice_not_in_paper; flags causal_from_observational x3, dropped_hedge x3 (before the strength guard; c2 would no longer fire), advice_not_in_paper x2; calibrated headline "Coffee and tea consumption associated with risk of mortality in prospective study" at strength 1, no fallback. Weak spot: a descriptive claim ("Researchers followed nearly half a million adults...") was paired with the abstract conclusion.
+- Bootstrap CIs (`lib/metrics.ts`: `bootstrapInterval`, `pairedBootstrapDifference`, 1,000 resamples, seed 42) are in `eval/RESULTS.md` for every group. Frozen-file hashes unchanged after Phase 4a.
+
 ## Known Issues
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
@@ -95,7 +106,8 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - [x] Phase 1.1 — Resilient paper lookup (typecheck, 160 unit tests, lint, build green; live test passed in 6.1 s on its last run, 2026-11-30)
 - [x] Phase 2 — Study profile, claims, quote verifier (F3, F4) (typecheck, 348 unit tests, lint, build green; full live smoke passed 2026-11-30)
 - [x] Phase 3 — Strength comparison + eval harness (F5, F8) (typecheck, tests, lint, build green; train and held-out test splits run 2026-11-30, rubric v2 frozen)
-- [ ] Phase 4 — Distortion flags, calibrated headline, results UI (F6, F7)
+- [x] Phase 4a — Advice handling, distortion flags, calibration, runAnalysis, /api/analyze (typecheck, 648 unit tests, lint, build green; live run 8 requests 2026-12-02)
+- [ ] Phase 4b — Results UI wired to /api/analyze (F6, F7 display)
 - [ ] Phase 5 — Demo fixtures, polish, deploy, security pass (F9)
 - [ ] Phase 6 — Full eval, README, screenshots, video
 - [ ] Phase 7 — Devpost submission

@@ -81,3 +81,98 @@ export function majorityClass<Label extends string>(labels: Label[], values: Lab
   }
   return best;
 }
+
+export const BOOTSTRAP_RESAMPLES = 1000;
+export const BOOTSTRAP_SEED = 42;
+
+export type BootstrapMetric = "accuracy" | "macroF1";
+
+export type BootstrapOptions = { resamples?: number; seed?: number };
+
+export type Interval = { estimate: number; low: number; high: number };
+
+export function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function metricValue<Label extends string>(
+  metric: BootstrapMetric,
+  labels: Label[],
+  gold: Label[],
+  predicted: Array<Label | null>,
+): number {
+  return metric === "accuracy" ? accuracy(gold, predicted) : macroF1(labels, gold, predicted);
+}
+
+function percentileInterval(estimate: number, samples: number[]): Interval {
+  if (samples.length === 0) return { estimate, low: estimate, high: estimate };
+  const sorted = [...samples].sort((a, b) => a - b);
+  const pick = (fraction: number) =>
+    sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(fraction * sorted.length)))];
+  return { estimate, low: pick(0.025), high: pick(0.975) };
+}
+
+export function bootstrapInterval<Label extends string>(
+  metric: BootstrapMetric,
+  labels: Label[],
+  gold: Label[],
+  predicted: Array<Label | null>,
+  options: BootstrapOptions = {},
+): Interval {
+  const resamples = options.resamples ?? BOOTSTRAP_RESAMPLES;
+  const random = seededRandom(options.seed ?? BOOTSTRAP_SEED);
+  const estimate = metricValue(metric, labels, gold, predicted);
+  const n = gold.length;
+  if (n === 0) return { estimate, low: estimate, high: estimate };
+  const samples: number[] = [];
+  for (let round = 0; round < resamples; round += 1) {
+    const goldSample: Label[] = new Array(n);
+    const predictedSample: Array<Label | null> = new Array(n);
+    for (let position = 0; position < n; position += 1) {
+      const pick = Math.floor(random() * n);
+      goldSample[position] = gold[pick];
+      predictedSample[position] = predicted[pick];
+    }
+    samples.push(metricValue(metric, labels, goldSample, predictedSample));
+  }
+  return percentileInterval(estimate, samples);
+}
+
+export function pairedBootstrapDifference<Label extends string>(
+  metric: BootstrapMetric,
+  labels: Label[],
+  gold: Label[],
+  predictedA: Array<Label | null>,
+  predictedB: Array<Label | null>,
+  options: BootstrapOptions = {},
+): Interval {
+  const resamples = options.resamples ?? BOOTSTRAP_RESAMPLES;
+  const random = seededRandom(options.seed ?? BOOTSTRAP_SEED);
+  const estimate =
+    metricValue(metric, labels, gold, predictedA) - metricValue(metric, labels, gold, predictedB);
+  const n = gold.length;
+  if (n === 0) return { estimate, low: estimate, high: estimate };
+  const samples: number[] = [];
+  for (let round = 0; round < resamples; round += 1) {
+    const goldSample: Label[] = new Array(n);
+    const sampleA: Array<Label | null> = new Array(n);
+    const sampleB: Array<Label | null> = new Array(n);
+    for (let position = 0; position < n; position += 1) {
+      const pick = Math.floor(random() * n);
+      goldSample[position] = gold[pick];
+      sampleA[position] = predictedA[pick];
+      sampleB[position] = predictedB[pick];
+    }
+    samples.push(
+      metricValue(metric, labels, goldSample, sampleA) - metricValue(metric, labels, goldSample, sampleB),
+    );
+  }
+  return percentileInterval(estimate, samples);
+}

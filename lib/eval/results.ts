@@ -1,8 +1,11 @@
 import {
   accuracy,
   classMetrics,
+  bootstrapInterval,
   confusionMatrix,
   macroF1,
+  pairedBootstrapDifference,
+  type Interval,
   type ClassMetrics,
   type ConfusionMatrix,
 } from "@/lib/metrics";
@@ -15,6 +18,8 @@ export type SystemSummary = {
   n: number;
   accuracy: number;
   macroF1: number;
+  accuracyCi: Interval;
+  macroF1Ci: Interval;
   none: number;
   confusion: ConfusionMatrix<EvalLabel>;
   classes: ClassMetrics<EvalLabel>[];
@@ -36,6 +41,7 @@ export type GroupSummary = {
   n: number;
   systems: SystemSummary[];
   strengths: StrengthSummary[];
+  hypeVsZeroShot: { macroF1: Interval; accuracy: Interval } | null;
   limitedBy: string;
 };
 
@@ -80,6 +86,8 @@ export function summarizeGroup(group: RecordGroup): GroupSummary {
       n: records.length,
       accuracy: accuracy(gold, predicted),
       macroF1: macroF1([...EVAL_LABELS], gold, predicted),
+      accuracyCi: bootstrapInterval("accuracy", [...EVAL_LABELS], gold, predicted),
+      macroF1Ci: bootstrapInterval("macroF1", [...EVAL_LABELS], gold, predicted),
       none: matrix.none.reduce((sum, count) => sum + count, 0),
       confusion: matrix,
       classes: classMetrics([...EVAL_LABELS], gold, predicted),
@@ -107,6 +115,22 @@ export function summarizeGroup(group: RecordGroup): GroupSummary {
     }
   }
 
+  const hypeRecords = bySystem.get("hype");
+  const zeroRecords = bySystem.get("zeroshot");
+  let hypeVsZeroShot: GroupSummary["hypeVsZeroShot"] = null;
+  if (hypeRecords && zeroRecords) {
+    const usable = commonIds
+      .map((id) => [hypeRecords.get(id), zeroRecords.get(id)] as const)
+      .filter((pair): pair is readonly [EvalRecord, EvalRecord] => !!pair[0] && !!pair[1]);
+    const gold = usable.map(([hype]) => hype.gold.label);
+    const hypePredicted = usable.map(([hype]) => hype.predicted.label);
+    const zeroPredicted = usable.map(([, zero]) => zero.predicted.label);
+    hypeVsZeroShot = {
+      macroF1: pairedBootstrapDifference("macroF1", [...EVAL_LABELS], gold, hypePredicted, zeroPredicted),
+      accuracy: pairedBootstrapDifference("accuracy", [...EVAL_LABELS], gold, hypePredicted, zeroPredicted),
+    };
+  }
+
   const modelIds = [
     ...new Set(group.records.filter((record) => record.model !== "none").map((record) => record.model)),
   ];
@@ -118,6 +142,7 @@ export function summarizeGroup(group: RecordGroup): GroupSummary {
     n: commonIds.length,
     systems,
     strengths,
+    hypeVsZeroShot,
     limitedBy: modelSystems.length > 0 ? modelSystems.join(" and ") : "majority only",
   };
 }
@@ -134,6 +159,14 @@ function percent(value: number): string {
 
 function fixed(value: number): string {
   return value.toFixed(3);
+}
+
+function signed(value: number): string {
+  return `${value >= 0 ? "+" : ""}${value.toFixed(3)}`;
+}
+
+function signedPercent(value: number): string {
+  return `${value >= 0 ? "+" : ""}${(value * 100).toFixed(1)} pts`;
 }
 
 function renderConfusion<Label extends string>(matrix: ConfusionMatrix<Label>, title: string): string[] {
@@ -191,13 +224,23 @@ function renderGroup(summary: GroupSummary, level: string): string[] {
   lines.push(`- Rows evaluated by every listed system: **${summary.n}**`);
   lines.push(`- Model IDs: ${summary.modelIds.length > 0 ? summary.modelIds.map((id) => `\`${id}\``).join(", ") : "none"}`);
   lines.push(`- Systems with a model call: ${summary.limitedBy}`, "");
-  lines.push("| System | n | Accuracy | Macro-F1 | No label |", "|---|---:|---:|---:|---:|");
+  lines.push(
+    "| System | n | Accuracy | Accuracy 95% CI | Macro-F1 | Macro-F1 95% CI | No label |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+  );
   for (const system of summary.systems) {
     lines.push(
-      `| ${SYSTEM_NAMES[system.system]} | ${system.n} | ${percent(system.accuracy)} | ${fixed(system.macroF1)} | ${system.none} |`,
+      `| ${SYSTEM_NAMES[system.system]} | ${system.n} | ${percent(system.accuracy)} | ${percent(system.accuracyCi.low)} to ${percent(system.accuracyCi.high)} | ${fixed(system.macroF1)} | ${fixed(system.macroF1Ci.low)} to ${fixed(system.macroF1Ci.high)} | ${system.none} |`,
     );
   }
   lines.push("");
+  if (summary.hypeVsZeroShot) {
+    const { macroF1: diff, accuracy: accuracyDiff } = summary.hypeVsZeroShot;
+    lines.push(
+      `Paired difference, Hype Check minus zero-shot (same rows, 1,000 bootstrap resamples, seed 42): macro-F1 ${signed(diff.estimate)} (95% CI ${signed(diff.low)} to ${signed(diff.high)}); accuracy ${signedPercent(accuracyDiff.estimate)} (95% CI ${signedPercent(accuracyDiff.low)} to ${signedPercent(accuracyDiff.high)}).`,
+      "",
+    );
+  }
   for (const system of summary.systems) {
     lines.push(...renderConfusion(system.confusion, `${SYSTEM_NAMES[system.system]}: 3-way label`));
     lines.push(...renderClasses(system.classes));
@@ -269,7 +312,7 @@ export function renderResults(summaries: GroupSummary[], meta: RenderMeta): stri
     "## Limitations",
     "",
     "- Single model: every Hype Check and zero-shot number comes from one small, fast model with minimal thinking (the model IDs are listed with each table). Larger models may behave differently, and the zero-shot baseline may gain more from a larger model than Hype Check does.",
-    "- Sample size: the test split has 563 rows and the train split 100. One row moves the 100-row accuracy by a full point. No confidence intervals are reported, so treat differences of a few points as noise.",
+    "- Sample size: the test split has 563 rows and the train split 100. One row moves the 100-row accuracy by a full point. Confidence intervals are 95% percentile bootstrap intervals over rows (1,000 resamples, fixed seed). They cover sampling noise only, not run-to-run model variation; treat differences that fall inside them as noise.",
     "- Train-tuned rubric: the Hype Check rating rubric was tuned in one pass on errors read from the train split. The zero-shot prompt was written once and never tuned. That asymmetry favors Hype Check, and the train numbers for Hype Check are optimistic. The test split was not used for tuning.",
     "- Non-determinism: a fixed generation seed is sent, but the API does not guarantee identical output, and thinking is enabled at a minimal level, so a rerun can change a few rows. Each configuration was run once.",
     "- Macro-F1 averages the F1 of each label, counting zero for a label that is never predicted or never present. \"No label\" counts rows where a system produced no usable label; they count as wrong.",

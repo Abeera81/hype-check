@@ -8,3 +8,4 @@ export { compareStrength, buildClaimResult } from "./compare";
 export { detectDistortions } from "./detectDistortions";
 export { calibrate } from "./calibrate";
 export { verifyQuotes } from "./verifyQuotes";
+export { runAnalysis } from "./runAnalysis";
