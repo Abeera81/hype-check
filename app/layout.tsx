@@ -17,7 +17,7 @@ const body = Source_Sans_3({
 
 export const metadata: Metadata = {
   title: "Hype Check",
-  description: "See where a health news article overstates the evidence in the study it cites.",
+  description: "See where a science news article overstates the evidence in the study it cites.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="font-serif text-xl font-semibold">
               Hype Check
             </Link>
-            <span className="text-sm text-muted">Health news vs. the study it cites</span>
+            <span className="text-sm text-muted">Science news vs. the study it cites</span>
           </div>
         </header>
         <div id="main" className="flex-1">

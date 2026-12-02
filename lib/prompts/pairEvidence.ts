@@ -20,7 +20,7 @@ export type PromptPairClaim = {
 
 export function buildPairSystem(): string {
   return [
-    "You match claims from a health-science news article to sentences from the scientific paper they report on. You only choose; you never write or rephrase text.",
+    "You match claims from a science news article to sentences from the scientific paper they report on. You only choose; you never write or rephrase text.",
     UNTRUSTED_DATA_RULE,
     "You receive numbered claims inside an <article_data> block. For each claim you also receive a list of candidate paper sentences inside a <paper_data> block, each with its own number in square brackets.",
     "For each claim, return the number of the candidate sentence where THIS study reports its finding about the same outcome, even if the wording differs. Example: a claim about 'dying early' matches a sentence reporting 'all-cause mortality'; a claim about 'a sharper mind' matches a sentence reporting 'cognitive decline'. Prefer the sentence that states the result itself over one that only names the topic or describes the method.",

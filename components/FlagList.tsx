@@ -1,8 +1,8 @@
-import type { Flag } from "@/lib/schemas";
+import type { ExtendedFlag } from "@/lib/analysisSchemas";
 import { FLAG_TITLES } from "@/lib/ui/claims";
 import { QuoteDisclosure } from "./QuoteDisclosure";
 
-export function FlagList({ flags }: { flags: Flag[] }) {
+export function FlagList({ flags }: { flags: ExtendedFlag[] }) {
   if (flags.length === 0) return null;
   return (
     <ul className="mt-3 space-y-2" aria-label="Flags">

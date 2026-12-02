@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearResolvedPaperCache,
   htmlToPlainText,
-  resolvePaper,
+  resolvePaper as resolveWithOpenAlex,
   ResolvePaperError,
 } from "@/lib/pipeline/resolvePaper";
 import { SafeFetchError } from "@/lib/safeFetch";
@@ -15,6 +15,9 @@ import {
   europePmcMock,
   link,
 } from "./helpers/paperMocks";
+
+const resolvePaper: typeof resolveWithOpenAlex = (input, deps = {}) =>
+  resolveWithOpenAlex(input, { openAlex: false, ...deps });
 
 beforeEach(() => {
   clearResolvedPaperCache();

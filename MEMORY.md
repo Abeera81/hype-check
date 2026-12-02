@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 4b complete: results UI, streaming progress, /examples/coffee from a fixture
-- Current phase: 4 of 7 done; next is Phase 5 — real demo examples (F9), polish, deploy, security pass, TechDesign §10
+- Current task: Phase 4c complete: Hype Check now covers science news from all fields (OpenAlex, arXiv, general vocabulary, new design categories and flag)
+- Current phase: 4 of 7 done (4a, 4b, 4c); next is Phase 5 — real demo examples (F9), polish, deploy, security pass, TechDesign §10
 - Next step: propose the Phase 5 plan, wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
-- Blocked by: none. Phase 4b used 0 Gemini requests
+- Blocked by: none. Phase 4c live budget was 10 requests; 7 used
 
 ## Decisions
 
@@ -105,6 +105,19 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - Tests: `tests/ui.test.ts`, `tests/components.test.tsx` (renderToStaticMarkup, no new libraries), `tests/analyzeStream.test.ts`; Playwright `tests/e2e/home.spec.ts` mocks the NDJSON stream with an in-page fetch override (no Gemini), at 390 and 1280 px, saving screenshots to `test-results/screens/` (home, progress, results; cleaned on each run). Wait for networkidle after goto: filling the form before hydration was flaky once.
 - Not done: real-article examples (Phase 5), the abstract-only and partial-result paths were only checked in component tests, no dark mode, no shareable result URL (no database).
 
+## Phase 4c Notes
+
+- Scope: all fields of science, not only health. Frozen files (rubric, rating prompt and pipeline, compare, gemini.ts, schemas.ts, text.ts, zero-shot prompt, eval code) are untouched; `freeze-hashes.ts` output is identical. Benchmark numbers are health-only and the footer says so (`SCOPE_NOTE` in `lib/benchmarkSummary.ts`).
+- OpenAlex (`lib/openalex.ts`): single-work lookup `GET /works/doi:<doi>?select=...` through safeFetch (json), key sent as `Authorization: Bearer` from `OPENALEX_API_KEY` (never in the URL, errors are sanitized; works without a key). `rebuildAbstract` rebuilds the abstract from `abstract_inverted_index`. Returns title, DOI, year, field, topic, OA status, abstract, pmid, pmcid. Fixture `tests/fixtures/openalex/work-hothouse-earth.json` (PNAS 2018, Environmental Science) was saved with `scripts/save-openalex-fixture.ts` via `node --env-file=.env.local` (curl cannot load the env file).
+- arXiv: `paperIdentifiers.ts` maps arxiv.org abs/pdf links, "arXiv ..." text and bare ids typed in the study field to DOI `10.48550/arxiv.<id>` (version suffix stripped). Bare `2401.12345` in article text is NOT treated as an id unless "arXiv" is in the same sentence.
+- resolvePaper order: PMID/PMCID go to Europe PMC only. For a DOI, OpenAlex and Europe PMC run in parallel. If OpenAlex has an abstract and lists no PMC copy, OpenAlex is used without waiting for Europe PMC (a first version also waited for any open-access paper and a grace-period variant lost full text for the coffee paper, so the rule is just: wait for Europe PMC only when OpenAlex lists a pmcid or has no abstract). Europe PMC with open-access full text wins when it answers; otherwise the OpenAlex abstract; if OpenAlex fails or has no abstract, the Europe PMC abstract; then NCBI. Sources: europepmc, ncbi, openalex. The result carries `field` and `year` (for PMID lookups a best-effort 4 s OpenAlex call fills them). OpenAlex results are cached like the others. `deps.openAlex: false` turns it off; the two legacy resolve test files use it.
+- Live latency note (2026-12-02, real network): OpenAlex answers in about 0.5 to 1.5 s. A paper with a PMC copy still waits on Europe PMC (the Hothouse Earth PNAS paper took 27 s, full text timed out), the old health behavior.
+- Profile categories (in `lib/analysisSchemas.ts`, since `lib/schemas.ts` is frozen): design adds experiment, survey, simulation_or_model, qualitative; population adds organisms_or_systems. `modeling` is still accepted and mapped to simulation_or_model in `profileStudy`. The profile prompt and output schema were reworded field-neutral. `StudyProfile`/`Flag` in the pipeline and UI are now `ExtendedStudyProfile`/`ExtendedFlag`.
+- Flags: causal_from_observational also fires for survey and qualitative designs (design-specific explanations). New model_result_as_real_world: simulation_or_model (or modeling) design, article claim at strength 3, and the article sentence has no model/simulation/projection words. Advice word list gained "policy implications" and "policymakers".
+- `lib/textGeneral.ts` (non-frozen, imports the frozen helpers): general hype phrases for the extractClaims lexicon safety net (`matchesAnyHypeLexicon`), 19 general synonym groups for BM25 expansion (`buildGeneralBm25Query`, used by pairEvidence and advice). Same rules: word boundaries, inflections, negation guard, uncertainty/question skip. Beware: backslashes in regex strings were halved by the shell tooling when written through heredocs or node -e, producing control characters; write regexes with the Edit tool or String.raw and grep for .
+- Wording: tagline, home subline, URL placeholder, claim and pairing prompts now say science news. UI shows a Field badge and an OpenAlex source badge.
+- Live (synthetic psychology article, real paper 10.1126/science.aac4716 via OpenAlex, lite model): 7 requests, 6.5 s wall (resolve 1.6 s, profile 1.1 s, claims 1.2 s, pair 0.8 s, rate 1.6 s over 3 calls, calibrate 1.4 s). Field Decision Sciences 2015, abstract only, sample size 100. 6 claims: 2 matches, 1 downplays, 1 exaggerates, 2 advice flagged advice_not_in_paper; calibrated headline at strength 2 with no fallback. Weak spot: the profile called the replication project "observational" (a replication of experiments is closer to experiment), so causal_from_observational fired on "proven that most published psychology research cannot be trusted", which is a loose use of that flag. Not tuned.
+
 ## Known Issues
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
@@ -120,6 +133,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - [x] Phase 3 — Strength comparison + eval harness (F5, F8) (typecheck, tests, lint, build green; train and held-out test splits run 2026-11-30, rubric v2 frozen)
 - [x] Phase 4a — Advice handling, distortion flags, calibration, runAnalysis, /api/analyze (typecheck, 648 unit tests, lint, build green; live run 8 requests 2026-12-02)
 - [x] Phase 4b — Results UI and streaming progress (typecheck, 682 unit tests, lint, build, 11 e2e green 2026-12-02)
+- [x] Phase 4c — All-science scope (typecheck, 763 unit tests, lint, build, 11 e2e green 2026-12-02)
 - [ ] Phase 5 — Demo fixtures, polish, deploy, security pass (F9)
 - [ ] Phase 6 — Full eval, README, screenshots, video
 - [ ] Phase 7 — Devpost submission

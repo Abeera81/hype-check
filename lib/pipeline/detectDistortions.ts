@@ -1,5 +1,5 @@
-import type { AnalysisClaim } from "@/lib/analysisSchemas";
-import type { Flag, Quote, StudyProfile } from "@/lib/schemas";
+import type { AnalysisClaim, ExtendedFlag, ExtendedStudyProfile } from "@/lib/analysisSchemas";
+import type { Quote } from "@/lib/schemas";
 import { containsInteger } from "@/lib/text";
 import type { ArticleClaim } from "./extractClaims";
 import type { PaperSentence } from "./resolvePaper";
@@ -19,13 +19,29 @@ const NON_HUMAN_PATTERN =
 const PARTICIPANT_COUNT_PATTERN =
   /\b\d[\d,.]*\s+(?:[a-z-]+\s+){0,2}(?:participants?|people|persons?|patients?|adults?|men|women|children|volunteers?|subjects?|individuals?|respondents?|students?|residents?|drinkers?|mice|rats|animals?)\b/i;
 
+const MODEL_WORDS_PATTERN =
+  /\b(?:model|models|modelled|modeled|modelling|modeling|simulat\w+|projection|projections|projected|projects|predict\w*|forecast\w*|scenarios?|estimates?|estimated)\b/i;
+
+const CAUSAL_DESIGN_EXPLANATIONS: Record<string, string> = {
+  observational:
+    "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+  survey:
+    "The article states a direct cause, but the study was a survey, which can show that answers go together and cannot establish cause.",
+  qualitative:
+    "The article states a direct cause, but the study was qualitative, which describes experiences and meanings and cannot establish cause.",
+};
+
+export function isModelDesign(design: ExtendedStudyProfile["design"]): boolean {
+  return design === "simulation_or_model" || design === "modeling";
+}
+
 export type DistortionClaim = {
   claim: ArticleClaim;
   result: AnalysisClaim;
 };
 
 export type DistortionInput = {
-  study: StudyProfile;
+  study: ExtendedStudyProfile;
   claims: DistortionClaim[];
   paperSentences: PaperSentence[];
   articleText: string;
@@ -33,7 +49,7 @@ export type DistortionInput = {
 };
 
 export type DistortionResult = {
-  flags: Flag[];
+  flags: ExtendedFlag[];
   droppedQuotes: number;
 };
 
@@ -57,7 +73,7 @@ function articleQuote(claim: ArticleClaim): Quote {
   return claim.articleSentence;
 }
 
-function paperEvidence(result: AnalysisClaim, study: StudyProfile): Quote | null {
+function paperEvidence(result: AnalysisClaim, study: ExtendedStudyProfile): Quote | null {
   if (result.paperSentence) return result.paperSentence;
   return study.evidence[0] ?? null;
 }
@@ -68,7 +84,7 @@ function compact(quotes: Array<Quote | null>): Quote[] {
 
 export function detectDistortions(input: DistortionInput): DistortionResult {
   const { study, claims, paperSentences, articleText, sources } = input;
-  const candidates: Flag[] = [];
+  const candidates: ExtendedFlag[] = [];
 
   for (const { claim, result } of claims) {
     if (result.isAdvice) {
@@ -84,12 +100,26 @@ export function detectDistortions(input: DistortionInput): DistortionResult {
       continue;
     }
 
-    if (study.design === "observational" && result.articleStrength === 3) {
+    const causalExplanation = CAUSAL_DESIGN_EXPLANATIONS[study.design];
+    if (causalExplanation && result.articleStrength === 3) {
       candidates.push({
         type: "causal_from_observational",
         claimId: result.id,
+        explanation: causalExplanation,
+        evidence: compact([articleQuote(claim), paperEvidence(result, study)]),
+      });
+    }
+
+    if (
+      isModelDesign(study.design) &&
+      result.articleStrength === 3 &&
+      !MODEL_WORDS_PATTERN.test(claim.articleSentence.text)
+    ) {
+      candidates.push({
+        type: "model_result_as_real_world",
+        claimId: result.id,
         explanation:
-          "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+          "The article states this as something that has happened or is certain, but the study's result comes from a model or simulation of what could happen.",
         evidence: compact([articleQuote(claim), paperEvidence(result, study)]),
       });
     }
@@ -158,7 +188,7 @@ export function detectDistortions(input: DistortionInput): DistortionResult {
   }
 
   let droppedQuotes = 0;
-  const flags: Flag[] = [];
+  const flags: ExtendedFlag[] = [];
   for (const flag of candidates) {
     const verified = verifyQuotes(flag.evidence, sources);
     droppedQuotes += verified.droppedCount;

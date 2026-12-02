@@ -6,7 +6,8 @@ import {
   profileOutputSchema,
   type ProfileOutput,
 } from "@/lib/prompts/profileStudy";
-import type { Quote, StudyProfile } from "@/lib/schemas";
+import type { ExtendedStudyProfile } from "@/lib/analysisSchemas";
+import type { Quote } from "@/lib/schemas";
 import { containsInteger } from "@/lib/text";
 import type { PaperSentence } from "./resolvePaper";
 import { verifyQuotes } from "./verifyQuotes";
@@ -45,7 +46,7 @@ export type ProfileInput = {
 export type ProfileDeps = GenerateDeps & { budgetChars?: number };
 
 export type ProfileResult = {
-  profile: StudyProfile;
+  profile: ExtendedStudyProfile;
   droppedQuotes: number;
   model: string;
 };
@@ -156,7 +157,12 @@ function buildProfile(
     resolveCitations(output.limitationIndices, shown, MAX_LIMITATIONS),
   );
 
-  const design = designSupport.length > 0 ? output.design.value : "not_stated";
+  const design =
+    designSupport.length > 0
+      ? output.design.value === "modeling"
+        ? "simulation_or_model"
+        : output.design.value
+      : "not_stated";
   const population = populationSupport.length > 0 ? output.population.value : "not_stated";
 
   const sampleValue = output.sampleSize.value;

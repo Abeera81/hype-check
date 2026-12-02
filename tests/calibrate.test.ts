@@ -7,7 +7,7 @@ import {
   type CalibrateInput,
 } from "@/lib/pipeline/calibrate";
 import type { PaperSentence } from "@/lib/pipeline/resolvePaper";
-import type { StudyProfile } from "@/lib/schemas";
+import type { ExtendedStudyProfile } from "@/lib/analysisSchemas";
 import { deps, scriptedClient } from "./helpers/geminiMock";
 import { ratingsFor } from "./helpers/promptParse";
 
@@ -24,7 +24,7 @@ const sentences: PaperSentence[] = texts.map(([text, section], index) => ({
 }));
 const sections = { abstract: texts[0][0], results: texts[1][0] };
 
-const study: StudyProfile = {
+const study: ExtendedStudyProfile = {
   design: "observational",
   population: "humans",
   sampleSize: 498158,

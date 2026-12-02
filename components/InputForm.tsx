@@ -72,7 +72,7 @@ export function InputForm({
               type="url"
               inputMode="url"
               autoComplete="off"
-              placeholder="https://example.com/health-story"
+              placeholder="https://example.com/science-story"
               value={form.url}
               onChange={(event) => onChange({ ...form, url: event.target.value })}
               className="mt-1 w-full rounded border border-neutral-line bg-raised px-3 py-2"

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LruCache } from "@/lib/lruCache";
 import {
   clearResolvedPaperCache,
-  resolvePaper,
+  resolvePaper as resolveWithOpenAlex,
   ResolvePaperError,
 } from "@/lib/pipeline/resolvePaper";
 import { safeFetch, SafeFetchError } from "@/lib/safeFetch";
@@ -19,6 +19,9 @@ import {
   ncbiEsearch,
   ok,
 } from "./helpers/paperMocks";
+
+const resolvePaper: typeof resolveWithOpenAlex = (input, deps = {}) =>
+  resolveWithOpenAlex(input, { openAlex: false, ...deps });
 
 beforeEach(() => {
   clearResolvedPaperCache();

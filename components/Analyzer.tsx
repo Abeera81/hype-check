@@ -186,7 +186,7 @@ export function Analyzer() {
           See where the headline outruns the science.
         </h1>
         <p className="text-lg text-muted">
-          Paste a health news article. We find the study it cites and show, claim by claim, where the wording goes beyond
+          Paste a science news article. We find the study it cites and show, claim by claim, where the wording goes beyond
           the evidence, with the exact quotes from both.
         </p>
       </div>

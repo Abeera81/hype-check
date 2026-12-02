@@ -2,13 +2,37 @@ import { z } from "zod";
 import {
   analysisResultSchema,
   claimResultSchema,
+  flagSchema,
   quoteSchema,
   strengthSchema,
+  studyProfileSchema,
 } from "./schemas";
 
 export const MAX_ARTICLE_INPUT_CHARS = 60000;
 export const MAX_PAPER_INPUT_CHARS = 200000;
 export const MAX_REQUEST_BODY_BYTES = 300000;
+
+export const studyDesignSchema = z.enum([
+  ...studyProfileSchema.shape.design.options,
+  "experiment",
+  "survey",
+  "simulation_or_model",
+  "qualitative",
+]);
+
+export const studyPopulationSchema = z.enum([
+  ...studyProfileSchema.shape.population.options,
+  "organisms_or_systems",
+]);
+
+export const extendedStudyProfileSchema = studyProfileSchema.extend({
+  design: studyDesignSchema,
+  population: studyPopulationSchema,
+});
+
+export const extendedFlagSchema = flagSchema.extend({
+  type: z.enum([...flagSchema.shape.type.options, "model_result_as_real_world"]),
+});
 
 export const analysisClaimSchema = claimResultSchema.extend({
   articleStrength: strengthSchema.nullable(),
@@ -62,13 +86,19 @@ export const paperCandidateSchema = z.object({
 
 export const fullAnalysisSchema = analysisResultSchema.extend({
   claims: z.array(analysisClaimSchema),
+  study: extendedStudyProfileSchema,
+  flags: z.array(extendedFlagSchema),
+  paper: analysisResultSchema.shape.paper.extend({
+    field: z.string().nullable().default(null),
+    year: z.number().nullable().default(null),
+  }),
   calibratedHeadline: analysisResultSchema.shape.calibratedHeadline.nullable(),
   stageErrors: z.array(stageErrorSchema),
   candidates: z.array(paperCandidateSchema),
   chosenCandidate: paperCandidateSchema.nullable(),
   fullTextStatus: z.enum(["ok", "timeout", "unavailable"]),
   textSource: z.enum(["full_text", "abstract", "pasted"]),
-  source: z.enum(["europepmc", "ncbi"]).nullable(),
+  source: z.enum(["europepmc", "ncbi", "openalex"]).nullable(),
   meta: analysisResultSchema.shape.meta.extend({
     timingsMs: z.record(z.string(), z.number()),
     requests: z.number(),
@@ -97,6 +127,8 @@ export const analyzeRequestSchema = z
     }
   });
 
+export type ExtendedStudyProfile = z.infer<typeof extendedStudyProfileSchema>;
+export type ExtendedFlag = z.infer<typeof extendedFlagSchema>;
 export type AnalysisClaim = z.infer<typeof analysisClaimSchema>;
 export type ProgressStageName = z.infer<typeof progressStageSchema>;
 export type StreamEvent = z.infer<typeof streamEventSchema>;

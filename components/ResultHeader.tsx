@@ -8,7 +8,7 @@ function paperHref(paper: FullAnalysis["paper"]): string | null {
   return null;
 }
 
-const SOURCE_NAMES = { europepmc: "Europe PMC", ncbi: "PubMed" } as const;
+const SOURCE_NAMES = { europepmc: "Europe PMC", ncbi: "PubMed", openalex: "OpenAlex" } as const;
 
 export function ResultHeader({
   result,
@@ -51,6 +51,12 @@ export function ResultHeader({
         <span className="rounded border border-neutral-line bg-neutral-bg px-2 py-0.5 font-semibold text-neutral-ink">
           Source: {sourceName}
         </span>
+        {result.paper.field ? (
+          <span className="rounded border border-neutral-line bg-neutral-bg px-2 py-0.5 font-semibold text-neutral-ink">
+            Field: {result.paper.field}
+            {result.paper.year ? `, ${result.paper.year}` : ""}
+          </span>
+        ) : null}
         {result.textSource === "full_text" ? (
           <span className="text-muted">Full text read</span>
         ) : (

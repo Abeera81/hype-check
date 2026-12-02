@@ -9,11 +9,11 @@ import {
 import type { Quote } from "@/lib/schemas";
 import {
   buildBm25Index,
-  buildBm25Query,
   extractNumbers,
   isBackgroundSentence,
   scoreBm25,
 } from "@/lib/text";
+import { buildGeneralBm25Query } from "@/lib/textGeneral";
 import type { PaperSentence } from "./resolvePaper";
 import { verifyQuotes } from "./verifyQuotes";
 
@@ -86,7 +86,7 @@ export function createRetriever(sentences: PaperSentence[], options: RetrieveOpt
 
     for (const anchor of anchors) add(anchor);
 
-    const scores = scoreBm25(index, buildBm25Query(claimText, { expand: options.expand }));
+    const scores = scoreBm25(index, buildGeneralBm25Query(claimText, { expand: options.expand }));
     const ranked = sentences
       .map((sentence, position) => ({
         sentence,

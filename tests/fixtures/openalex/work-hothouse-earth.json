@@ -1,0 +1,435 @@
+{
+  "id": "https://openalex.org/W2886281704",
+  "doi": "https://doi.org/10.1073/pnas.1810141115",
+  "title": "Trajectories of the Earth System in the Anthropocene",
+  "publication_year": 2018,
+  "primary_topic": {
+    "id": "https://openalex.org/T10029",
+    "display_name": "Climate variability and models",
+    "score": 0.6708999872207642,
+    "subfield": {
+      "id": "https://openalex.org/subfields/2306",
+      "display_name": "Global and Planetary Change"
+    },
+    "field": {
+      "id": "https://openalex.org/fields/23",
+      "display_name": "Environmental Science"
+    },
+    "domain": {
+      "id": "https://openalex.org/domains/3",
+      "display_name": "Physical Sciences"
+    }
+  },
+  "open_access": {
+    "is_oa": true,
+    "oa_status": "hybrid",
+    "oa_url": "https://www.pnas.org/content/pnas/115/33/8252.full.pdf",
+    "any_repository_has_fulltext": true
+  },
+  "abstract_inverted_index": {
+    "We": [
+      0,
+      78
+    ],
+    "explore": [
+      1
+    ],
+    "the": [
+      2,
+      9,
+      23,
+      45,
+      60,
+      76,
+      80,
+      94,
+      98,
+      118,
+      139,
+      150
+    ],
+    "risk": [
+      3
+    ],
+    "that": [
+      4,
+      82
+    ],
+    "self-reinforcing": [
+      5
+    ],
+    "feedbacks": [
+      6
+    ],
+    "could": [
+      7,
+      19,
+      146
+    ],
+    "push": [
+      8
+    ],
+    "Earth": [
+      10,
+      119,
+      141
+    ],
+    "System": [
+      11,
+      120
+    ],
+    "toward": [
+      12
+    ],
+    "a": [
+      13,
+      34,
+      50,
+      84,
+      123,
+      130
+    ],
+    "planetary": [
+      14
+    ],
+    "threshold": [
+      15,
+      46,
+      85,
+      95,
+      125
+    ],
+    "that,": [
+      16
+    ],
+    "if": [
+      17
+    ],
+    "crossed,": [
+      18,
+      97
+    ],
+    "prevent": [
+      20
+    ],
+    "stabilization": [
+      21
+    ],
+    "of": [
+      22,
+      138,
+      149,
+      154
+    ],
+    "climate": [
+      24
+    ],
+    "at": [
+      25,
+      72
+    ],
+    "intermediate": [
+      26
+    ],
+    "temperature": [
+      27,
+      55
+    ],
+    "rises": [
+      28
+    ],
+    "and": [
+      29,
+      65,
+      88,
+      109,
+      126,
+      144,
+      165
+    ],
+    "cause": [
+      30,
+      103
+    ],
+    "continued": [
+      31
+    ],
+    "warming": [
+      32
+    ],
+    "on": [
+      33
+    ],
+    "\"Hothouse": [
+      35
+    ],
+    "Earth\"": [
+      36
+    ],
+    "pathway": [
+      37
+    ],
+    "even": [
+      38
+    ],
+    "as": [
+      39
+    ],
+    "human": [
+      40,
+      112
+    ],
+    "emissions": [
+      41
+    ],
+    "are": [
+      42
+    ],
+    "reduced.": [
+      43
+    ],
+    "Crossing": [
+      44
+    ],
+    "would": [
+      47,
+      101
+    ],
+    "lead": [
+      48
+    ],
+    "to": [
+      49,
+      66,
+      106,
+      116
+    ],
+    "much": [
+      51
+    ],
+    "higher": [
+      52,
+      70
+    ],
+    "global": [
+      53,
+      151
+    ],
+    "average": [
+      54
+    ],
+    "than": [
+      56,
+      71
+    ],
+    "any": [
+      57,
+      73
+    ],
+    "interglacial": [
+      58
+    ],
+    "in": [
+      59,
+      75,
+      129
+    ],
+    "past": [
+      61
+    ],
+    "1.2": [
+      62
+    ],
+    "million": [
+      63
+    ],
+    "years": [
+      64
+    ],
+    "sea": [
+      67
+    ],
+    "levels": [
+      68
+    ],
+    "significantly": [
+      69
+    ],
+    "time": [
+      74
+    ],
+    "Holocene.": [
+      77
+    ],
+    "examine": [
+      79
+    ],
+    "evidence": [
+      81
+    ],
+    "such": [
+      83
+    ],
+    "might": [
+      86,
+      91
+    ],
+    "exist": [
+      87
+    ],
+    "where": [
+      89
+    ],
+    "it": [
+      90,
+      128
+    ],
+    "be.": [
+      92
+    ],
+    "If": [
+      93
+    ],
+    "is": [
+      96,
+      114
+    ],
+    "resulting": [
+      99
+    ],
+    "trajectory": [
+      100
+    ],
+    "likely": [
+      102
+    ],
+    "serious": [
+      104
+    ],
+    "disruptions": [
+      105
+    ],
+    "ecosystems,": [
+      107
+    ],
+    "society,": [
+      108
+    ],
+    "economies.": [
+      110
+    ],
+    "Collective": [
+      111
+    ],
+    "action": [
+      113,
+      135
+    ],
+    "required": [
+      115
+    ],
+    "steer": [
+      117
+    ],
+    "away": [
+      121
+    ],
+    "from": [
+      122
+    ],
+    "potential": [
+      124
+    ],
+    "stabilize": [
+      127
+    ],
+    "habitable": [
+      131
+    ],
+    "interglacial-like": [
+      132
+    ],
+    "state.": [
+      133
+    ],
+    "Such": [
+      134
+    ],
+    "entails": [
+      136
+    ],
+    "stewardship": [
+      137
+    ],
+    "entire": [
+      140
+    ],
+    "System-biosphere,": [
+      142
+    ],
+    "climate,": [
+      143
+    ],
+    "societies-and": [
+      145
+    ],
+    "include": [
+      147
+    ],
+    "decarbonization": [
+      148
+    ],
+    "economy,": [
+      152
+    ],
+    "enhancement": [
+      153
+    ],
+    "biosphere": [
+      155
+    ],
+    "carbon": [
+      156
+    ],
+    "sinks,": [
+      157
+    ],
+    "behavioral": [
+      158
+    ],
+    "changes,": [
+      159
+    ],
+    "technological": [
+      160
+    ],
+    "innovations,": [
+      161
+    ],
+    "new": [
+      162
+    ],
+    "governance": [
+      163
+    ],
+    "arrangements,": [
+      164
+    ],
+    "transformed": [
+      166
+    ],
+    "social": [
+      167
+    ],
+    "values.": [
+      168
+    ]
+  },
+  "ids": {
+    "openalex": "https://openalex.org/W2886281704",
+    "doi": "https://doi.org/10.1073/pnas.1810141115",
+    "mag": "2886281704",
+    "pmid": "https://pubmed.ncbi.nlm.nih.gov/30082409",
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6099852"
+  }
+}

@@ -75,4 +75,5 @@ export const FLAG_TITLES: Record<FullAnalysis["flags"][number]["type"], string> 
   dropped_hedge: "Caution dropped",
   advice_not_in_paper: "Advice the study doesn't make",
   sample_size_omitted: "Small study, size not mentioned",
+  model_result_as_real_world: "Model result presented as observed fact",
 };

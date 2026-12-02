@@ -1,5 +1,6 @@
 import type {
   AnalysisClaim,
+  ExtendedStudyProfile,
   AnalyzeRequest,
   FullAnalysis,
   StageError,
@@ -11,7 +12,7 @@ import {
   type GenerateDeps,
   type GeminiClient,
 } from "@/lib/gemini";
-import type { Quote, Strength, StudyProfile } from "@/lib/schemas";
+import type { Quote, Strength } from "@/lib/schemas";
 import { highlightWords } from "@/lib/text";
 import { findRecommendationSentences, resolveAdvice } from "./advice";
 import { calibrate, degradedHeadline } from "./calibrate";
@@ -56,7 +57,7 @@ export type AnalysisDeps = {
 const FATAL_AI_CODES = new Set(["quota_exhausted", "config_missing"]);
 const MAX_ERROR_MESSAGE_CHARS = 200;
 
-const EMPTY_PROFILE: StudyProfile = {
+const EMPTY_PROFILE: ExtendedStudyProfile = {
   design: "not_stated",
   population: "not_stated",
   sampleSize: null,
@@ -355,7 +356,14 @@ export async function runAnalysis(
 
   return {
     article: { title: article.title, url: article.url },
-    paper: { title: paper.title, doi: paper.doi, pmid: paper.pmid, openAccess: paper.openAccess },
+    paper: {
+      title: paper.title,
+      doi: paper.doi,
+      pmid: paper.pmid,
+      openAccess: paper.openAccess,
+      field: paper.field,
+      year: paper.year,
+    },
     study,
     claims: analysisClaims,
     flags: distortions?.flags ?? [],

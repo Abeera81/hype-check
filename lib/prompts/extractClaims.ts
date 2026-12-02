@@ -28,7 +28,7 @@ const FEW_SHOT_EXAMPLE = [
 
 export function buildClaimsSystem(): string {
   return [
-    "You select the key claims in a health-science news article for a fact-checking tool. You only select; you never write or rephrase text.",
+    "You select the key claims in a science news article for a fact-checking tool. You only select; you never write or rephrase text.",
     UNTRUSTED_DATA_RULE,
     "The article arrives as numbered sentences. Sentence 0, when present, is the headline. Refer to sentences only by their number in square brackets.",
     "Pick between 1 and 8 sentences that make a claim about what the study found, concluded or implies.",

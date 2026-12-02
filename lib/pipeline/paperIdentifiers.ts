@@ -23,6 +23,7 @@ const CONTEXT_WORDS = /\b(study|studies|published|journal|researchers?|paper|tri
 
 const JOURNAL_HOSTS = [
   "doi.org",
+  "arxiv.org",
   "pubmed.ncbi.nlm.nih.gov",
   "ncbi.nlm.nih.gov",
   "europepmc.org",
@@ -58,6 +59,14 @@ const PUBMED_URL_PATTERNS = [
   /ncbi\.nlm\.nih\.gov\/pubmed\/(\d{1,9})/gi,
   /europepmc\.org\/(?:abstract|article)\/med\/(\d{1,9})/gi,
 ];
+const ARXIV_URL_PATTERN = /arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})(?:v\d+)?/gi;
+const ARXIV_TEXT_PATTERN = /\barxiv\b[^\d\n]{0,20}(\d{4}\.\d{4,5})(?:v\d+)?\b/gi;
+const ARXIV_BARE_PATTERN = /^(?:arxiv:?\s*)?(\d{4}\.\d{4,5})(?:v\d+)?$/i;
+
+export function arxivDoi(id: string): string {
+  return `10.48550/arxiv.${id}`;
+}
+
 const PMID_TEXT_PATTERN = /\bPMID:?\s*(\d{5,9})\b/gi;
 
 function stripUnbalancedTrailing(candidate: string): string {
@@ -89,7 +98,9 @@ export function normalizeDoi(raw: string): string | null {
   const match = value.match(/10\.\d{4,9}\/\S+/i);
   if (!match) return null;
   const cleaned = stripUnbalancedTrailing(match[0]);
-  return /^10\.\d{4,9}\/.+/.test(cleaned) ? cleaned.toLowerCase() : null;
+  const lowered = cleaned.toLowerCase();
+  if (!/^10\.\d{4,9}\/.+/.test(lowered)) return null;
+  return lowered.startsWith("10.48550/arxiv.") ? lowered.replace(/v\d+$/, "") : lowered;
 }
 
 type RawFind = { kind: PaperIdKind; value: string };
@@ -109,6 +120,11 @@ function findInString(text: string, isHref: boolean): RawFind[] {
     if (isHref) candidate = candidate.split("?")[0];
     const doi = normalizeDoi(candidate);
     if (doi) finds.push({ kind: "doi", value: doi });
+  }
+  for (const pattern of [ARXIV_URL_PATTERN, ARXIV_TEXT_PATTERN]) {
+    for (const match of subject.matchAll(pattern)) {
+      finds.push({ kind: "doi", value: arxivDoi(match[1]) });
+    }
   }
   for (const pattern of PUBMED_URL_PATTERNS) {
     for (const match of subject.matchAll(pattern)) {
@@ -143,6 +159,10 @@ export function parseExplicitId(raw: string): { kind: PaperIdKind; value: string
   if (input === "") return null;
   const doi = normalizeDoi(input);
   if (doi) return { kind: "doi", value: doi };
+  const arxivUrl = new RegExp(ARXIV_URL_PATTERN.source, "i").exec(input);
+  if (arxivUrl) return { kind: "doi", value: arxivDoi(arxivUrl[1]) };
+  const arxivBare = ARXIV_BARE_PATTERN.exec(input);
+  if (arxivBare) return { kind: "doi", value: arxivDoi(arxivBare[1]) };
   const pmc = input.match(/PMC(\d{4,9})/i);
   if (pmc) return { kind: "pmcid", value: `PMC${pmc[1]}` };
   for (const pattern of PUBMED_URL_PATTERNS) {

@@ -1,27 +1,32 @@
-import type { StudyProfile } from "@/lib/schemas";
+import type { ExtendedStudyProfile } from "@/lib/analysisSchemas";
 import { containsInteger } from "@/lib/text";
 import { QuoteDisclosure } from "./QuoteDisclosure";
 
-const DESIGNS: Record<StudyProfile["design"], string> = {
+const DESIGNS: Record<ExtendedStudyProfile["design"], string> = {
   rct: "Randomized controlled trial",
   observational: "Observational study",
   meta_analysis: "Meta-analysis",
   animal: "Animal study",
   in_vitro: "Laboratory (cell) study",
-  modeling: "Modeling study",
+  modeling: "Simulation or model",
+  experiment: "Experiment (lab or field)",
+  survey: "Survey",
+  simulation_or_model: "Simulation or model",
+  qualitative: "Qualitative study",
   other: "Other design",
   not_stated: "Not stated",
 };
 
-const POPULATIONS: Record<StudyProfile["population"], string> = {
+const POPULATIONS: Record<ExtendedStudyProfile["population"], string> = {
   humans: "Humans",
   animals: "Animals",
   cells: "Cells",
   mixed: "Humans and animals",
+  organisms_or_systems: "Non-human systems or organisms",
   not_stated: "Not stated",
 };
 
-export function StudyCard({ study }: { study: StudyProfile }) {
+export function StudyCard({ study }: { study: ExtendedStudyProfile }) {
   const limitationTexts = new Set(study.limitations);
   const sourceQuotes = study.evidence.filter((quote) => !limitationTexts.has(quote.text));
   const sizeQuotes =

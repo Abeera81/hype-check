@@ -5,7 +5,8 @@ import {
   claimsOutputSchema,
 } from "@/lib/prompts/extractClaims";
 import type { Quote } from "@/lib/schemas";
-import { matchesHypeLexicon, normalize, type Sentence } from "@/lib/text";
+import { normalize, type Sentence } from "@/lib/text";
+import { matchesAnyHypeLexicon } from "@/lib/textGeneral";
 import { verifyQuotes } from "./verifyQuotes";
 
 export const MAX_CLAIMS = 10;
@@ -101,7 +102,7 @@ export async function extractClaims(
 
   if (lexicon) {
     for (const candidate of candidates) {
-      if (seen.has(candidate.id) || !matchesHypeLexicon(candidate.text)) continue;
+      if (seen.has(candidate.id) || !matchesAnyHypeLexicon(candidate.text)) continue;
       picks.push({
         candidate,
         isAdvice: ADVICE_PATTERN.test(candidate.text),

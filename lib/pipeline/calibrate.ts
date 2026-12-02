@@ -5,7 +5,8 @@ import {
   buildCalibrateUser,
   calibrateOutputSchema,
 } from "@/lib/prompts/calibrate";
-import type { Strength, StudyProfile } from "@/lib/schemas";
+import type { ExtendedStudyProfile } from "@/lib/analysisSchemas";
+import type { Strength } from "@/lib/schemas";
 import { contentTokens, extractNumbers, stem } from "@/lib/text";
 import { selectSentencesWithinBudget } from "./profileStudy";
 import { rateStrength } from "./rateStrength";
@@ -18,7 +19,7 @@ export type CalibrateTarget = { text: string; strength: Strength | null };
 
 export type CalibrateInput = {
   headline: string;
-  study: StudyProfile;
+  study: ExtendedStudyProfile;
   paper: { sections: PaperSections; sentences: PaperSentence[] };
   target: CalibrateTarget;
 };
@@ -32,30 +33,35 @@ export type CalibrateResult = {
   models: string[];
 };
 
-const DESIGN_LABELS: Record<StudyProfile["design"], string> = {
+const DESIGN_LABELS: Record<ExtendedStudyProfile["design"], string> = {
   rct: "Randomized trial",
   observational: "Observational",
   meta_analysis: "Meta-analysis",
   animal: "Animal",
   in_vitro: "Laboratory",
-  modeling: "Modeling",
+  modeling: "Simulation",
+  experiment: "Experimental",
+  survey: "Survey",
+  simulation_or_model: "Simulation",
+  qualitative: "Qualitative",
   other: "",
   not_stated: "",
 };
 
-const POPULATION_PHRASES: Record<StudyProfile["population"], string> = {
+const POPULATION_PHRASES: Record<ExtendedStudyProfile["population"], string> = {
   humans: "in humans",
   animals: "in animals",
   cells: "in cells",
   mixed: "in humans and animals",
+  organisms_or_systems: "in non-human systems",
   not_stated: "",
 };
 
-function designPrefix(design: StudyProfile["design"]): string {
+function designPrefix(design: ExtendedStudyProfile["design"]): string {
   return DESIGN_LABELS[design] === "" ? "A" : DESIGN_LABELS[design];
 }
 
-export function degradedHeadline(study: StudyProfile): string {
+export function degradedHeadline(study: ExtendedStudyProfile): string {
   const design = DESIGN_LABELS[study.design];
   const population = POPULATION_PHRASES[study.population];
   const subject = design === "" ? "Study" : `${design} study`;
@@ -63,7 +69,7 @@ export function degradedHeadline(study: StudyProfile): string {
 }
 
 export function templateHeadline(
-  study: StudyProfile,
+  study: ExtendedStudyProfile,
   parts: { exposure: string; outcome: string },
   targetStrength: Strength,
 ): { text: string; strength: Strength } {

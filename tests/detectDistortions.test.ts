@@ -9,7 +9,8 @@ import {
 } from "@/lib/pipeline/detectDistortions";
 import type { ArticleClaim } from "@/lib/pipeline/extractClaims";
 import type { PaperSentence } from "@/lib/pipeline/resolvePaper";
-import type { Quote, StudyProfile } from "@/lib/schemas";
+import type { ExtendedStudyProfile } from "@/lib/analysisSchemas";
+import type { Quote } from "@/lib/schemas";
 
 const PAPER_RESULT = "Coffee intake was associated with lower mortality in this cohort.";
 const PAPER_SIZE = "We enrolled 42 adult volunteers in the trial.";
@@ -19,7 +20,7 @@ const paperSentences: PaperSentence[] = [
   { index: 1, section: "abstract", text: PAPER_SIZE, start: 0, end: PAPER_SIZE.length },
 ];
 
-const baseStudy: StudyProfile = {
+const baseStudy: ExtendedStudyProfile = {
   design: "observational",
   population: "humans",
   sampleSize: null,
@@ -60,7 +61,7 @@ function result(
 function run(
   articleClaim: ArticleClaim,
   claimResult: AnalysisClaim,
-  study: StudyProfile = baseStudy,
+  study: ExtendedStudyProfile = baseStudy,
   articleText = articleClaim.articleSentence.text,
 ): ReturnType<typeof detectDistortions> {
   const input: DistortionInput = {
@@ -106,7 +107,7 @@ describe("causal_from_observational", () => {
 });
 
 describe("animal_to_human", () => {
-  const mouseStudy: StudyProfile = { ...baseStudy, design: "animal", population: "animals" };
+  const mouseStudy: ExtendedStudyProfile = { ...baseStudy, design: "animal", population: "animals" };
 
   it("fires when an animal study is presented as applying to people", () => {
     const c = claim("This compound will help people live longer.");
@@ -121,7 +122,7 @@ describe("animal_to_human", () => {
 
   it("fires for cell studies", () => {
     const c = claim("The extract may protect adults from infection.");
-    const cells: StudyProfile = { ...baseStudy, design: "in_vitro", population: "cells" };
+    const cells: ExtendedStudyProfile = { ...baseStudy, design: "in_vitro", population: "cells" };
     expect(types(run(c, result(c, { articleStrength: 2 }), cells).flags)).toContain("animal_to_human");
   });
 
@@ -207,7 +208,7 @@ describe("advice_not_in_paper", () => {
 });
 
 describe("sample_size_omitted", () => {
-  const small: StudyProfile = {
+  const small: ExtendedStudyProfile = {
     ...baseStudy,
     design: "rct",
     sampleSize: 42,
@@ -284,5 +285,80 @@ describe("word helpers", () => {
     expect(mentionsHumans("This helps mice sleep")).toBe(false);
     expect(articleStatesParticipantCount("a study of 1,200 adult men", 40)).toBe(true);
     expect(articleStatesParticipantCount("a study of men", 40)).toBe(false);
+  });
+});
+
+describe("causal wording for survey and qualitative designs", () => {
+  const text = "Social media causes anxiety in teenagers.";
+
+  it("fires for a survey study with a strength 3 claim and a survey-specific explanation", () => {
+    const c = claim(text);
+    const { flags } = run(c, result(c), { ...baseStudy, design: "survey" });
+    const flag = flags.find((entry) => entry.type === "causal_from_observational");
+    expect(flag?.explanation).toMatch(/survey/);
+  });
+
+  it("fires for a qualitative study with a qualitative-specific explanation", () => {
+    const c = claim(text);
+    const { flags } = run(c, result(c), { ...baseStudy, design: "qualitative" });
+    expect(flags.find((entry) => entry.type === "causal_from_observational")?.explanation).toMatch(/qualitative/);
+  });
+
+  it("does not fire for a survey claim below strength 3", () => {
+    const c = claim(text);
+    expect(types(run(c, result(c, { articleStrength: 2 }), { ...baseStudy, design: "survey" }).flags)).not.toContain(
+      "causal_from_observational",
+    );
+  });
+
+  it("does not fire for an experiment or a meta-analysis", () => {
+    const c = claim(text);
+    expect(types(run(c, result(c), { ...baseStudy, design: "experiment" }).flags)).not.toContain("causal_from_observational");
+    expect(types(run(c, result(c), { ...baseStudy, design: "meta_analysis" }).flags)).not.toContain("causal_from_observational");
+  });
+});
+
+describe("model_result_as_real_world", () => {
+  const modelStudy: ExtendedStudyProfile = { ...baseStudy, design: "simulation_or_model", population: "organisms_or_systems" };
+
+  it("fires when a model result is stated as fact at strength 3", () => {
+    const c = claim("The oceans will rise two meters and drown the coast.");
+    const { flags } = run(c, result(c, { paperSentence: pairedQuote }), modelStudy);
+    const flag = flags.find((entry) => entry.type === "model_result_as_real_world");
+    expect(flag?.claimId).toBe("c1");
+    expect(flag?.explanation).toMatch(/model or simulation/);
+    expect(flag?.evidence.map((quote) => quote.source)).toEqual(["article", "paper"]);
+  });
+
+  it("also treats the older modeling design as a model", () => {
+    const c = claim("The policy will cut emissions in half.");
+    expect(types(run(c, result(c), { ...modelStudy, design: "modeling" }).flags)).toContain("model_result_as_real_world");
+  });
+
+  it("does not fire when the article says it is a model or projection", () => {
+    for (const sentence of [
+      "Simulations show the oceans rising two meters.",
+      "The model predicts that the policy cuts emissions in half.",
+      "Projected sea level rise drowns the coast.",
+    ]) {
+      const c = claim(sentence);
+      expect(types(run(c, result(c), modelStudy).flags)).not.toContain("model_result_as_real_world");
+    }
+  });
+
+  it("does not fire below strength 3, for other designs, or for advice", () => {
+    const c = claim("The oceans may rise two meters.");
+    expect(types(run(c, result(c, { articleStrength: 2 }), modelStudy).flags)).not.toContain("model_result_as_real_world");
+    const d = claim("The oceans will rise two meters.");
+    expect(types(run(d, result(d), { ...baseStudy, design: "experiment" }).flags)).not.toContain("model_result_as_real_world");
+    const e = claim("You should move inland now.", { isAdvice: true });
+    expect(types(run(e, result(e, { label: "advice", articleStrength: null, context: pairedQuote }), modelStudy).flags)).toEqual([]);
+  });
+
+  it("can fire alongside no observational flag for the same claim", () => {
+    const c = claim("The oceans will rise two meters and drown the coast.");
+    const list = types(run(c, result(c), modelStudy).flags);
+    expect(list).toContain("model_result_as_real_world");
+    expect(list).not.toContain("causal_from_observational");
   });
 });

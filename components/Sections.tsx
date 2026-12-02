@@ -1,5 +1,5 @@
 import type { AnalysisClaim, FullAnalysis } from "@/lib/analysisSchemas";
-import { benchmarkLine, BENCHMARK_SUMMARY } from "@/lib/benchmarkSummary";
+import { benchmarkLine, BENCHMARK_SUMMARY, SCOPE_NOTE } from "@/lib/benchmarkSummary";
 import { STAGE_NAMES } from "@/lib/ui/stages";
 import { claimsForFlag } from "@/lib/ui/claims";
 import { FlagList } from "./FlagList";
@@ -103,7 +103,7 @@ export function HowItWorks() {
         </li>
       </ol>
       <p>
-        {benchmarkLine()}{" "}
+        {benchmarkLine()} {SCOPE_NOTE}{" "}
         <a href={BENCHMARK_SUMMARY.resultsUrl} className="underline underline-offset-4" rel="noopener noreferrer">
           See the full results
         </a>

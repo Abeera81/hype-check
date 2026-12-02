@@ -1,12 +1,11 @@
-import type { AnalysisClaim } from "@/lib/analysisSchemas";
-import type { Flag } from "@/lib/schemas";
+import type { AnalysisClaim, ExtendedFlag } from "@/lib/analysisSchemas";
 import { gapSize } from "@/lib/ui/claims";
 import { FlagList } from "./FlagList";
 import { Highlighted } from "./Highlighted";
 import { HypeGapMeter, type MeterTone } from "./HypeGapMeter";
 import { LabelPill } from "./LabelPill";
 
-export function ClaimCard({ claim, flags }: { claim: AnalysisClaim; flags: Flag[] }) {
+export function ClaimCard({ claim, flags }: { claim: AnalysisClaim; flags: ExtendedFlag[] }) {
   const tone: MeterTone =
     claim.label === "exaggerates" || claim.label === "matches" || claim.label === "downplays"
       ? claim.label

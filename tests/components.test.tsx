@@ -135,3 +135,46 @@ describe("ProgressView", () => {
     expect(html.split("data-stage=").length - 1).toBe(8);
   });
 });
+
+describe("all-science wording and metadata", () => {
+  const withMeta: FullAnalysis = {
+    ...result,
+    source: "openalex",
+    textSource: "abstract",
+    paper: { ...result.paper, field: "Environmental Science", year: 2018 },
+    study: { ...result.study, design: "simulation_or_model", population: "organisms_or_systems" },
+    flags: [
+      {
+        type: "model_result_as_real_world",
+        claimId: result.claims[0].id,
+        explanation: "The article states this as something that has happened.",
+        evidence: [result.claims[0].articleSentence],
+      },
+    ],
+  };
+  const html = renderToStaticMarkup(<ResultsView result={withMeta} />);
+
+  it("shows the OpenAlex badge, the field and year, and the abstract-only note", () => {
+    expect(html).toContain("Source: OpenAlex");
+    expect(html).toContain("Field: Environmental Science, 2018");
+    expect(html).toContain("Only the abstract was available");
+  });
+
+  it("labels the new design and population in plain words", () => {
+    expect(html).toContain("Simulation or model");
+    expect(html).toContain("Non-human systems or organisms");
+  });
+
+  it("shows the new flag with its plain title", () => {
+    expect(html).toContain("Model result presented as observed fact");
+  });
+
+  it("states the benchmark scope in the footer", () => {
+    expect(html).toContain("Accuracy was measured on a health-science benchmark.");
+    expect(html).toContain("Other fields use the same method but were not separately benchmarked.");
+  });
+
+  it("omits the field badge when there is no field", () => {
+    expect(renderToStaticMarkup(<ResultsView result={result} />)).not.toContain("Field:");
+  });
+});

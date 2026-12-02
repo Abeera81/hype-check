@@ -1,6 +1,7 @@
 import { parseJats, SECTION_ORDER, type PaperSection, type PaperSections } from "@/lib/jats";
 import { LruCache } from "@/lib/lruCache";
 import { lookupPubmed } from "@/lib/ncbi";
+import { lookupOpenAlex, OPENALEX_TIMEOUT_MS, type OpenAlexRecord } from "@/lib/openalex";
 import { safeFetch, SafeFetchError } from "@/lib/safeFetch";
 import { splitSentences } from "@/lib/text";
 import type { ArticleLink } from "./ingestArticle";
@@ -15,6 +16,7 @@ export const MAX_PAPER_CHARS = 200000;
 export const SEARCH_TIMEOUT_MS = 15000;
 export const FULL_TEXT_TIMEOUT_MS = 20000;
 const MAX_CANDIDATES_TRIED = 3;
+const FIELD_LOOKUP_TIMEOUT_MS = 4000;
 const CACHE_MAX_ENTRIES = 100;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const EUROPE_PMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest";
@@ -35,7 +37,7 @@ export type PaperSentence = {
 };
 
 export type PaperTextSource = "full_text" | "abstract" | "pasted";
-export type PaperMetadataSource = "europepmc" | "ncbi";
+export type PaperMetadataSource = "europepmc" | "ncbi" | "openalex";
 export type FullTextStatus = "ok" | "timeout" | "unavailable";
 
 export type ResolvedPaper = {
@@ -52,6 +54,8 @@ export type ResolvedPaper = {
   candidates: PaperIdentifier[];
   chosen: PaperIdentifier | null;
   truncated: boolean;
+  field: string | null;
+  year: number | null;
 };
 
 export type ResolveErrorCode = "no_identifier" | "not_found" | "no_text" | "lookup_failed";
@@ -88,6 +92,9 @@ export type ResolveDeps = {
   fullTextTimeoutMs?: number;
   ncbiEmail?: string;
   ncbiMinIntervalMs?: number;
+  openAlex?: boolean;
+  openAlexApiKey?: string;
+  openAlexTimeoutMs?: number;
 };
 
 type PaperRecord = {
@@ -97,6 +104,8 @@ type PaperRecord = {
   pmcid: string | null;
   openAccess: boolean;
   abstract: string;
+  field?: string | null;
+  year?: number | null;
 };
 
 type EuropePmcRecord = {
@@ -301,6 +310,8 @@ function resolvePasted(input: ResolveInput, candidates: PaperIdentifier[]): Reso
       source: null,
       fullTextStatus: "unavailable",
       textSource: "pasted",
+      field: null,
+      year: null,
     },
     { abstract: pasted },
     candidates,
@@ -317,9 +328,39 @@ function cacheKeys(paper: CachedPaper): string[] {
 }
 
 function isCacheable(paper: CachedPaper): boolean {
+  if (paper.source === "openalex") return true;
   if (paper.source !== "europepmc") return false;
   const fullTextExpected = paper.openAccess && paper.pmcid !== null;
   return !fullTextExpected || paper.fullTextStatus === "ok";
+}
+
+async function openAlexRecord(
+  doi: string | null,
+  fetchPage: typeof safeFetch,
+  deps: ResolveDeps,
+  timeoutMs: number,
+): Promise<OpenAlexRecord | null> {
+  if (!doi || deps.openAlex === false) return null;
+  try {
+    return await lookupOpenAlex(doi, { fetchPage, apiKey: deps.openAlexApiKey, timeoutMs });
+  } catch {
+    return null;
+  }
+}
+
+type EuropeOutcome = { record: PaperRecord | null; error?: unknown };
+
+function fromOpenAlex(record: OpenAlexRecord, doi: string): PaperRecord {
+  return {
+    title: record.title,
+    doi: record.doi ?? doi,
+    pmid: record.pmid,
+    pmcid: record.pmcid,
+    openAccess: record.openAccess,
+    abstract: record.abstract,
+    field: record.field,
+    year: record.year,
+  };
 }
 
 export async function resolvePaper(
@@ -330,6 +371,7 @@ export async function resolvePaper(
   const cache = deps.cache === undefined ? resolvedPaperCache : deps.cache;
   const searchTimeoutMs = deps.searchTimeoutMs ?? SEARCH_TIMEOUT_MS;
   const fullTextTimeoutMs = deps.fullTextTimeoutMs ?? FULL_TEXT_TIMEOUT_MS;
+  const openAlexTimeoutMs = deps.openAlexTimeoutMs ?? OPENALEX_TIMEOUT_MS;
 
   const candidates = extractIdentifiers({
     paperId: input.paperId,
@@ -356,52 +398,88 @@ export async function resolvePaper(
     const cached = cache?.get(`${candidate.kind}:${candidate.value}`);
     if (cached) return { ...cached, candidates, chosen: candidate };
 
-    let record: PaperRecord | null = null;
-    let source: PaperMetadataSource = "europepmc";
-    try {
-      record = await searchEuropePmc(candidate, fetchPage, searchTimeoutMs);
-    } catch (europePmcError) {
-      try {
-        record = await lookupNcbi(candidate, fetchPage, deps);
-        source = "ncbi";
-        if (!record) lookupError = europePmcError;
-      } catch {
-        lookupError = europePmcError;
-      }
-      if (lookupError !== undefined) break;
-    }
-    if (!record) continue;
-
-    let sections: PaperSections = record.abstract ? { abstract: record.abstract } : {};
-    let textSource: PaperTextSource = "abstract";
-    let fullTextStatus: FullTextStatus = "unavailable";
-
-    if (source === "europepmc" && record.openAccess && record.pmcid) {
-      const fullText = await fetchFullText(record.pmcid, fetchPage, fullTextTimeoutMs);
-      fullTextStatus = fullText.status;
-      if (fullText.sections) {
-        sections = fullText.sections.abstract
-          ? fullText.sections
-          : { ...(record.abstract ? { abstract: record.abstract } : {}), ...fullText.sections };
-        textSource = "full_text";
-      }
-    }
-
-    const paper = assemble(
-      {
-        title: record.title || "Untitled paper",
-        doi: record.doi,
-        pmid: record.pmid,
-        pmcid: record.pmcid,
-        openAccess: record.openAccess,
-        source,
-        fullTextStatus,
-        textSource,
-      },
-      sections,
-      candidates,
+    const openAlexPending =
+      candidate.kind === "doi"
+        ? openAlexRecord(candidate.value, fetchPage, deps, openAlexTimeoutMs)
+        : Promise.resolve(null);
+    const europePending: Promise<EuropeOutcome> = searchEuropePmc(candidate, fetchPage, searchTimeoutMs).then(
+      (record) => ({ record }),
+      (error: unknown) => ({ record: null, error }),
     );
-    if (cache && isCacheable(paper)) {
+
+    const openAlex = await openAlexPending;
+    const openAlexUsable = openAlex !== null && openAlex.abstract !== "";
+    const waitForEurope = candidate.kind !== "doi" || !openAlexUsable || openAlex.pmcid !== null;
+
+    let paper: CachedPaper | null = null;
+
+    if (!waitForEurope && openAlex) {
+      paper = buildOpenAlexPaper(openAlex, candidate.value, candidates);
+    } else {
+      const europe = await europePending;
+      const europeFullTextPossible =
+        europe.record !== null && europe.record.openAccess && europe.record.pmcid !== null;
+
+      if (openAlexUsable && openAlex && !europeFullTextPossible) {
+        paper = buildOpenAlexPaper(openAlex, candidate.value, candidates);
+      } else {
+        let record = europe.record;
+        let source: PaperMetadataSource = "europepmc";
+        if (europe.error !== undefined) {
+          try {
+            record = await lookupNcbi(candidate, fetchPage, deps);
+            source = "ncbi";
+            if (!record) lookupError = europe.error;
+          } catch {
+            lookupError = europe.error;
+          }
+          if (lookupError !== undefined) break;
+        }
+        if (!record) continue;
+
+        let sections: PaperSections = record.abstract ? { abstract: record.abstract } : {};
+        let textSource: PaperTextSource = "abstract";
+        let fullTextStatus: FullTextStatus = "unavailable";
+
+        if (source === "europepmc" && record.openAccess && record.pmcid) {
+          const fullText = await fetchFullText(record.pmcid, fetchPage, fullTextTimeoutMs);
+          fullTextStatus = fullText.status;
+          if (fullText.sections) {
+            sections = fullText.sections.abstract
+              ? fullText.sections
+              : { ...(record.abstract ? { abstract: record.abstract } : {}), ...fullText.sections };
+            textSource = "full_text";
+          }
+        }
+
+        let field = openAlex?.field ?? null;
+        let year = openAlex?.year ?? record.year ?? null;
+        if (field === null && candidate.kind !== "doi") {
+          const extra = await openAlexRecord(record.doi, fetchPage, deps, FIELD_LOOKUP_TIMEOUT_MS);
+          field = extra?.field ?? null;
+          year = extra?.year ?? year;
+        }
+
+        paper = assemble(
+          {
+            title: record.title || "Untitled paper",
+            doi: record.doi,
+            pmid: record.pmid,
+            pmcid: record.pmcid,
+            openAccess: record.openAccess,
+            source,
+            fullTextStatus,
+            textSource,
+            field,
+            year,
+          },
+          sections,
+          candidates,
+        );
+      }
+    }
+
+    if (cache && paper && isCacheable(paper)) {
       const keys = new Set([`${candidate.kind}:${candidate.value}`, ...cacheKeys(paper)]);
       for (const key of keys) cache.set(key, paper);
     }
@@ -417,4 +495,28 @@ export async function resolvePaper(
     );
   }
   throw new ResolvePaperError("not_found", "No matching paper was found", candidates);
+}
+
+function buildOpenAlexPaper(
+  openAlex: OpenAlexRecord,
+  doi: string,
+  candidates: PaperIdentifier[],
+): CachedPaper {
+  const record = fromOpenAlex(openAlex, doi);
+  return assemble(
+    {
+      title: record.title || "Untitled paper",
+      doi: record.doi,
+      pmid: record.pmid,
+      pmcid: record.pmcid,
+      openAccess: record.openAccess,
+      source: "openalex",
+      fullTextStatus: "unavailable",
+      textSource: "abstract",
+      field: record.field ?? null,
+      year: record.year ?? null,
+    },
+    { abstract: record.abstract },
+    candidates,
+  );
 }

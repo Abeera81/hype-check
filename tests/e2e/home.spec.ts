@@ -52,6 +52,8 @@ for (const viewport of viewports) {
       await expect(
         page.getByRole("heading", { level: 1, name: "See where the headline outruns the science." }),
       ).toBeVisible();
+      await expect(page.getByText("Science news vs. the study it cites")).toBeVisible();
+      await expect(page.getByText("Paste a science news article.", { exact: false })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Article link" })).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("tab", { name: "Paste article text" })).toBeVisible();
       await expect(page.getByText("I know which study it is")).toBeVisible();
