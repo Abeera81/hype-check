@@ -36,12 +36,21 @@ export const ANALYSIS_BUDGET_MS = 100000;
 
 export type AnalysisInput = AnalyzeRequest;
 
+export type ProgressStage = StageName | "ingestArticle" | "resolvePaper";
+
+export type ProgressEvent = {
+  stage: ProgressStage;
+  status: "start" | "done" | "error";
+  ms?: number;
+};
+
 export type AnalysisDeps = {
   gemini?: GenerateDeps;
   ingest?: IngestDeps;
   resolve?: ResolveDeps;
   budgetMs?: number;
   now?: () => number;
+  onProgress?: (event: ProgressEvent) => void;
 };
 
 const FATAL_AI_CODES = new Set(["quota_exhausted", "config_missing"]);
@@ -83,10 +92,24 @@ export async function runAnalysis(
   const models = new Set<string>();
   let droppedQuotes = 0;
 
-  const timed = async <T>(name: string, task: () => Promise<T> | T): Promise<T> => {
-    const begun = now();
+  const emit = (event: ProgressEvent) => {
     try {
-      return await task();
+      deps.onProgress?.(event);
+    } catch {
+      return;
+    }
+  };
+
+  const timed = async <T>(name: ProgressStage, task: () => Promise<T> | T): Promise<T> => {
+    const begun = now();
+    emit({ stage: name, status: "start" });
+    try {
+      const value = await task();
+      emit({ stage: name, status: "done", ms: now() - begun });
+      return value;
+    } catch (error) {
+      emit({ stage: name, status: "error", ms: now() - begun });
+      throw error;
     } finally {
       timingsMs[name] = now() - begun;
     }
@@ -105,6 +128,7 @@ export async function runAnalysis(
   const withinBudget = (stage: StageName): boolean => {
     if (now() - startedAt <= budgetMs) return true;
     stageErrors.push({ stage, code: "time_budget", message: "Skipped: the time budget was used up" });
+    emit({ stage, status: "error" });
     return false;
   };
 

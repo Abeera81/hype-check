@@ -3,13 +3,14 @@ import {
   MAX_REQUEST_BODY_BYTES,
   type AnalyzeRequest,
   type FullAnalysis,
+  type StreamEvent,
 } from "@/lib/analysisSchemas";
 import { mapAnalysisError } from "@/lib/analyzeErrors";
-import { runAnalysis } from "@/lib/pipeline/runAnalysis";
+import { runAnalysis, type ProgressEvent } from "@/lib/pipeline/runAnalysis";
 import { clientKey, createRateLimiter, type RateLimiter } from "@/lib/rateLimit";
 
 export type AnalyzeHandlerDeps = {
-  run?: (input: AnalyzeRequest) => Promise<FullAnalysis>;
+  run?: (input: AnalyzeRequest, onProgress?: (event: ProgressEvent) => void) => Promise<FullAnalysis>;
   limiter?: RateLimiter;
 };
 
@@ -64,9 +65,16 @@ export async function handleAnalyze(
     return failure(400, "invalid_request", `${field}: ${first?.message ?? "invalid"}`);
   }
 
+  const { stream, ...input } = validation.data;
+  const run =
+    deps.run ??
+    ((request: AnalyzeRequest, onProgress?: (event: ProgressEvent) => void) =>
+      runAnalysis(request, { onProgress }));
+
+  if (stream) return streamAnalysis(input, run);
+
   try {
-    const run = deps.run ?? ((input: AnalyzeRequest) => runAnalysis(input));
-    const result = await run(validation.data);
+    const result = await run(input);
     return json(200, result);
   } catch (error) {
     const mapped = mapAnalysisError(error);
@@ -75,4 +83,43 @@ export async function handleAnalyze(
     );
     return json(mapped.status, mapped.body);
   }
+}
+
+const encoder = new TextEncoder();
+
+function streamAnalysis(
+  input: AnalyzeRequest,
+  run: NonNullable<AnalyzeHandlerDeps["run"]>,
+): Response {
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let closed = false;
+      const send = (event: StreamEvent) => {
+        if (closed) return;
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}
+`));
+      };
+      try {
+        const result = await run(input, (event) => send({ type: "stage", ...event }));
+        send({ type: "result", data: result });
+      } catch (error) {
+        const mapped = mapAnalysisError(error);
+        console.error(
+          `analyze failed: ${error instanceof Error ? error.name : "unknown"} -> ${mapped.body.error.code}`,
+        );
+        send({ type: "error", ...mapped.body.error });
+      } finally {
+        closed = true;
+        controller.close();
+      }
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

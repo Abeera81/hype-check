@@ -1,0 +1,137 @@
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { demoExampleSchema, type FullAnalysis } from "@/lib/analysisSchemas";
+import { HypeGapMeter, describeMeter } from "@/components/HypeGapMeter";
+import { LabelPill } from "@/components/LabelPill";
+import { ProgressView } from "@/components/ProgressView";
+import { ResultsView } from "@/components/ResultsView";
+import { ExampleBanner } from "@/components/Sections";
+import { applyStageEvent, initialStages } from "@/lib/ui/stages";
+
+const example = demoExampleSchema.parse(JSON.parse(readFileSync("fixtures/demo/coffee.json", "utf8")));
+const result: FullAnalysis = example.result;
+
+describe("HypeGapMeter", () => {
+  it("describes both markers and the gap for assistive technology", () => {
+    expect(describeMeter({ strength: 3, name: "Article" }, { strength: 1, name: "Paper" })).toBe(
+      "Article says Causes; Paper supports Linked; gap of 2 steps",
+    );
+    expect(describeMeter({ strength: 1, name: "Article" }, { strength: 1, name: "Paper" })).toContain("no gap");
+  });
+
+  it("renders two markers and a shaded span when the strengths differ", () => {
+    const html = renderToStaticMarkup(
+      <HypeGapMeter tone="exaggerates" top={{ strength: 3, name: "Article" }} bottom={{ strength: 1, name: "Paper" }} />,
+    );
+    expect(html).toContain('aria-label="Article says Causes; Paper supports Linked; gap of 2 steps"');
+    expect(html).toContain("marker-top");
+    expect(html).toContain("marker-bottom");
+    expect(html).toContain("gap-span-exag");
+    expect(html).toContain("width:50%");
+    for (const step of ["No link", "Linked", "May cause", "Causes"]) expect(html).toContain(step);
+  });
+
+  it("omits the span when the strengths are equal and renders one marker in single mode", () => {
+    const equal = renderToStaticMarkup(
+      <HypeGapMeter tone="matches" top={{ strength: 1, name: "Article" }} bottom={{ strength: 1, name: "Paper" }} />,
+    );
+    expect(equal).not.toContain("gap-span");
+    const single = renderToStaticMarkup(<HypeGapMeter tone="neutral" top={{ strength: 1, name: "Rewrite" }} />);
+    expect(single).toContain("marker-top");
+    expect(single).not.toContain("marker-bottom");
+  });
+});
+
+describe("LabelPill", () => {
+  it("always shows the label word", () => {
+    for (const [label, word] of [
+      ["exaggerates", "Overstates"],
+      ["matches", "Matches"],
+      ["downplays", "Understates"],
+      ["unpaired", "Not matched"],
+      ["advice", "Advice"],
+    ] as const) {
+      expect(renderToStaticMarkup(<LabelPill label={label} />)).toContain(word);
+    }
+  });
+});
+
+describe("ResultsView on the coffee fixture", () => {
+  const html = renderToStaticMarkup(<ResultsView result={result} />);
+
+  it("renders the header, summary, headline, study, claims, advice, unpaired and footer", () => {
+    expect(html).toContain("Consumption of coffee and tea with all-cause and cause-specific mortality");
+    expect(html).toContain("https://doi.org/10.1186/s12916-022-02636-2");
+    expect(html).toContain("Source: Europe PMC");
+    expect(html).toContain('data-testid="summary-line"');
+    expect(html).toContain("The headline, calibrated");
+    expect(html).toContain("About the study");
+    expect(html).toContain("Claim by claim");
+    expect(html).toContain('data-testid="advice-section"');
+    expect(html).toContain("The study doesn&#x27;t make this recommendation.");
+    expect(html).toContain('data-testid="unpaired-section"');
+    expect(html).toContain("How this works");
+    expect(html).toContain("does not tell you whether a claim is true or false");
+  });
+
+  it("shows one card per compared claim with both columns, a pill, a meter and highlighted words", () => {
+    const cards = html.split('data-testid="claim-card"').length - 1;
+    expect(cards).toBe(result.claims.filter((claim) => ["exaggerates", "matches", "downplays"].includes(claim.label)).length);
+    expect(html).toContain("The article said");
+    expect(html).toContain("The paper found");
+    expect(html).toContain("<mark>");
+    expect(html).toContain("Overstates");
+  });
+
+  it("shows flags with evidence disclosures and plain titles", () => {
+    expect(html).toContain("Causal wording for an observational study");
+    expect(html).toContain("Caution dropped");
+    expect(html).toContain("Show the evidence");
+  });
+
+  it("shows no struck-through meter for a title that is not a claim", () => {
+    expect(html).toContain("line-through");
+    expect(html.split("Headline</span>").length - 1).toBe(0);
+  });
+
+  it("shows a partial notice naming the stage that failed", () => {
+    const partial = renderToStaticMarkup(
+      <ResultsView result={{ ...result, stageErrors: [{ stage: "rateStrength", code: "x", message: "m" }] }} />,
+    );
+    expect(partial).toContain('data-testid="partial-notice"');
+    expect(partial).toContain("Rating how strongly each side states them did not finish");
+    expect(html).not.toContain('data-testid="partial-notice"');
+  });
+
+  it("notes when only the abstract was read", () => {
+    const abstractOnly = renderToStaticMarkup(<ResultsView result={{ ...result, textSource: "abstract" }} />);
+    expect(abstractOnly).toContain("Only the abstract was available");
+  });
+});
+
+describe("ExampleBanner", () => {
+  it("carries the exact synthetic-article wording", () => {
+    expect(renderToStaticMarkup(<ExampleBanner />)).toContain(
+      "Sample article written for testing. The study is real (BMC Medicine, open access); the news article is not.",
+    );
+    expect(example.synthetic).toBe(true);
+  });
+});
+
+describe("ProgressView", () => {
+  it("lists every stage with its status word and time", () => {
+    let stages = initialStages();
+    stages = applyStageEvent(stages, { stage: "ingestArticle", status: "done", ms: 1500 });
+    stages = applyStageEvent(stages, { stage: "resolvePaper", status: "start" });
+    stages = applyStageEvent(stages, { stage: "profileStudy", status: "error", ms: 200 });
+    const html = renderToStaticMarkup(<ProgressView stages={stages} summary="https://example.com/story" />);
+    expect(html).toContain("https://example.com/story");
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain("Done · 1.5 s");
+    expect(html).toContain("Working");
+    expect(html).toContain("Could not finish · 0.2 s");
+    expect(html).toContain("Waiting");
+    expect(html.split("data-stage=").length - 1).toBe(8);
+  });
+});

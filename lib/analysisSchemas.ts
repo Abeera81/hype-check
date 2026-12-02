@@ -26,6 +26,28 @@ export const stageNameSchema = z.enum([
   "calibrate",
 ]);
 
+export const progressStageSchema = z.enum([
+  "ingestArticle",
+  "resolvePaper",
+  ...stageNameSchema.options,
+]);
+
+export const streamEventSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("stage"),
+    stage: progressStageSchema,
+    status: z.enum(["start", "done", "error"]),
+    ms: z.number().optional(),
+  }),
+  z.object({ type: z.literal("result"), data: z.unknown() }),
+  z.object({
+    type: z.literal("error"),
+    code: z.string(),
+    message: z.string(),
+    candidates: z.array(z.object({ kind: z.string(), value: z.string(), source: z.string() })).optional(),
+  }),
+]);
+
 export const stageErrorSchema = z.object({
   stage: stageNameSchema,
   code: z.string(),
@@ -60,6 +82,7 @@ export const analyzeRequestSchema = z
     paperId: z.string().trim().min(1).max(300).optional(),
     paperText: z.string().max(MAX_PAPER_INPUT_CHARS).optional(),
     candidateIndex: z.number().int().min(0).max(20).optional(),
+    stream: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, context) => {
@@ -75,8 +98,18 @@ export const analyzeRequestSchema = z
   });
 
 export type AnalysisClaim = z.infer<typeof analysisClaimSchema>;
+export type ProgressStageName = z.infer<typeof progressStageSchema>;
+export type StreamEvent = z.infer<typeof streamEventSchema>;
 export type StageName = z.infer<typeof stageNameSchema>;
 export type StageError = z.infer<typeof stageErrorSchema>;
 export type PaperCandidate = z.infer<typeof paperCandidateSchema>;
 export type FullAnalysis = z.infer<typeof fullAnalysisSchema>;
 export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;
+
+export const demoExampleSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  synthetic: z.boolean(),
+  result: fullAnalysisSchema,
+});
+
+export type DemoExample = z.infer<typeof demoExampleSchema>;

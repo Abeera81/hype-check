@@ -1,0 +1,138 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { AnalysisClaim } from "@/lib/analysisSchemas";
+import { BENCHMARK_SUMMARY, benchmarkLine } from "@/lib/benchmarkSummary";
+import { groupClaims, summarizeClaims } from "@/lib/ui/claims";
+import { highlightSegments } from "@/lib/ui/highlight";
+import { createNdjsonParser } from "@/lib/ui/ndjson";
+import { classifyPaperField } from "@/lib/ui/paperField";
+import { applyStageEvent, initialStages, STAGE_ORDER } from "@/lib/ui/stages";
+
+function claim(id: string, label: AnalysisClaim["label"], article: number | null, paper: number | null, extra: Partial<AnalysisClaim> = {}): AnalysisClaim {
+  return {
+    id,
+    articleSentence: { text: `Claim ${id}`, source: "article" },
+    paperSentence: null,
+    articleStrength: article as AnalysisClaim["articleStrength"],
+    paperStrength: paper as AnalysisClaim["paperStrength"],
+    label,
+    isAdvice: label === "advice",
+    context: null,
+    highlight: { article: [], paper: [] },
+    ...extra,
+  };
+}
+
+describe("highlightSegments", () => {
+  it("marks whole words case-insensitively and keeps the original text", () => {
+    const segments = highlightSegments("Coffee Cuts the risk, and cutting costs.", ["cuts"]);
+    expect(segments.map((segment) => segment.text).join("")).toBe("Coffee Cuts the risk, and cutting costs.");
+    expect(segments.filter((segment) => segment.marked).map((segment) => segment.text)).toEqual(["Cuts"]);
+  });
+
+  it("prefers longer phrases and escapes regex characters", () => {
+    const segments = highlightSegments("It may reduce (maybe) risk.", ["may", "may reduce", "(maybe)"]);
+    expect(segments.filter((segment) => segment.marked).map((segment) => segment.text)).toEqual(["may reduce", "(maybe)"]);
+  });
+
+  it("does not mark a word that is part of a hyphenated compound", () => {
+    const segments = highlightSegments("All-cause mortality and cause-specific deaths, but a cause.", ["cause"]);
+    expect(segments.filter((segment) => segment.marked)).toHaveLength(1);
+  });
+
+  it("returns the text unchanged when there is nothing to mark", () => {
+    expect(highlightSegments("Plain text", [])).toEqual([{ text: "Plain text", marked: false }]);
+    expect(highlightSegments("Plain text", ["absent"])).toEqual([{ text: "Plain text", marked: false }]);
+  });
+});
+
+describe("claim grouping and summary", () => {
+  const claims = [
+    claim("c1", "matches", 1, 1),
+    claim("c2", "exaggerates", 2, 1),
+    claim("c3", "exaggerates", 3, 0),
+    claim("c4", "advice", null, null),
+    claim("c5", "advice", null, null, { context: { text: "We recommend x.", source: "paper" } }),
+    claim("c6", "unpaired", 3, null),
+    claim("c7", "downplays", 0, 2),
+    claim("c8", "downplays", 1, 2),
+  ];
+
+  it("orders compared claims with the biggest overstatement first, then matches, then understatements", () => {
+    expect(groupClaims(claims).compared.map((entry) => entry.id)).toEqual(["c3", "c2", "c1", "c7", "c8"]);
+  });
+
+  it("separates advice and unpaired claims", () => {
+    const groups = groupClaims(claims);
+    expect(groups.advice.map((entry) => entry.id)).toEqual(["c4", "c5"]);
+    expect(groups.unpaired.map((entry) => entry.id)).toEqual(["c6"]);
+  });
+
+  it("describes the counts in words", () => {
+    expect(summarizeClaims(claims)).toBe(
+      "8 claims checked: 2 overstate the study, 1 matches it, 2 understate it, 1 gives advice the study doesn't, 1 gives advice with some support in the paper, 1 couldn't be matched to the paper.",
+    );
+  });
+
+  it("handles one claim and no claims", () => {
+    expect(summarizeClaims([claim("c1", "exaggerates", 3, 1)])).toBe("1 claim checked: 1 overstates the study.");
+    expect(summarizeClaims([])).toMatch(/No claims/);
+  });
+});
+
+describe("ndjson parser", () => {
+  it("handles lines split across chunks and ignores blanks and junk", () => {
+    const parse = createNdjsonParser();
+    const line = JSON.stringify({ type: "stage", stage: "ingestArticle", status: "start" });
+    expect(parse(line.slice(0, 10))).toEqual([]);
+    expect(parse(`${line.slice(10)}\n\nnot json\n${JSON.stringify({ type: "error", code: "x", message: "m" })}\n`)).toEqual([
+      { type: "stage", stage: "ingestArticle", status: "start" },
+      { type: "error", code: "x", message: "m" },
+    ]);
+  });
+
+  it("drops events that do not match the schema", () => {
+    const parse = createNdjsonParser();
+    expect(parse(`${JSON.stringify({ type: "stage", stage: "nope", status: "start" })}\n`)).toEqual([]);
+  });
+});
+
+describe("stage progress", () => {
+  it("starts with the first stage running and applies events", () => {
+    let state = initialStages();
+    expect(state.ingestArticle.status).toBe("running");
+    expect(state.calibrate.status).toBe("pending");
+    state = applyStageEvent(state, { stage: "ingestArticle", status: "done", ms: 40 });
+    state = applyStageEvent(state, { stage: "resolvePaper", status: "start" });
+    state = applyStageEvent(state, { stage: "profileStudy", status: "error", ms: 5 });
+    expect(state.ingestArticle).toEqual({ status: "done", ms: 40 });
+    expect(state.resolvePaper.status).toBe("running");
+    expect(state.profileStudy.status).toBe("error");
+    expect(STAGE_ORDER).toHaveLength(8);
+  });
+});
+
+describe("paper field", () => {
+  it("treats identifiers and links as ids and longer text as an abstract", () => {
+    expect(classifyPaperField("10.1186/s12916-022-02636-2")).toEqual({ paperId: "10.1186/s12916-022-02636-2" });
+    expect(classifyPaperField(" PMC9673438 ")).toEqual({ paperId: "PMC9673438" });
+    expect(classifyPaperField("PMID: 36397104")).toEqual({ paperId: "PMID: 36397104" });
+    expect(classifyPaperField("https://pubmed.ncbi.nlm.nih.gov/36397104/")).toEqual({
+      paperId: "https://pubmed.ncbi.nlm.nih.gov/36397104/",
+    });
+    expect(classifyPaperField("Background: Coffee was studied in many adults.")).toEqual({
+      paperText: "Background: Coffee was studied in many adults.",
+    });
+    expect(classifyPaperField("   ")).toEqual({});
+  });
+});
+
+describe("benchmark line", () => {
+  it("quotes numbers that appear in eval/RESULTS.md", () => {
+    const results = readFileSync("eval/RESULTS.md", "utf8");
+    expect(results).toContain(BENCHMARK_SUMMARY.hypeCheckMacroF1);
+    expect(results).toContain(BENCHMARK_SUMMARY.directPromptingMacroF1);
+    expect(results).toContain(`(95% CI ${BENCHMARK_SUMMARY.differenceCi.replace(" to ", " to ")})`);
+    expect(benchmarkLine()).toContain(BENCHMARK_SUMMARY.differenceCi);
+  });
+});

@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 4a (backend only) complete: advice handling, distortion flags, calibrated headline, runAnalysis, /api/analyze
-- Current phase: 4a done; next is Phase 4b — results UI and wiring the page to /api/analyze (F6, F7 display), TechDesign §10
-- Next step: propose the Phase 4b plan (UI), wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
-- Blocked by: none. Phase 4a live budget was 10 requests; 8 used
+- Current task: Phase 4b complete: results UI, streaming progress, /examples/coffee from a fixture
+- Current phase: 4 of 7 done; next is Phase 5 — real demo examples (F9), polish, deploy, security pass, TechDesign §10
+- Next step: propose the Phase 5 plan, wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
+- Blocked by: none. Phase 4b used 0 Gemini requests
 
 ## Decisions
 
@@ -93,6 +93,18 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - Live (coffee fixture, real Gemini lite, Europe PMC mocked from fixtures): 8 requests (7 stages + 1 pairing re-ask), 8.8 s wall. Stage times: profile 2.7 s, claims 1.9 s, pair 2.5 s (2 calls), rate 1.7 s (3 calls incl. one rate for the paper side), calibrate 1.8 s. 4 factual claims paired (2 exaggerates, 2 matches), 1 unpaired ("good for everyone's heart"), 2 advice claims flagged advice_not_in_paper; flags causal_from_observational x3, dropped_hedge x3 (before the strength guard; c2 would no longer fire), advice_not_in_paper x2; calibrated headline "Coffee and tea consumption associated with risk of mortality in prospective study" at strength 1, no fallback. Weak spot: a descriptive claim ("Researchers followed nearly half a million adults...") was paired with the abstract conclusion.
 - Bootstrap CIs (`lib/metrics.ts`: `bootstrapInterval`, `pairedBootstrapDifference`, 1,000 resamples, seed 42) are in `eval/RESULTS.md` for every group. Frozen-file hashes unchanged after Phase 4a.
 
+## Phase 4b Notes
+
+- Streaming: `stream: true` on /api/analyze returns NDJSON (`application/x-ndjson`): `{type:"stage",stage,status:start|done|error,ms?}` lines, then exactly one `{type:"result",data}` or `{type:"error",code,message,candidates?}`. Validation, size and rate-limit failures stay plain JSON with HTTP status. `runAnalysis` takes `onProgress` (a throwing callback is ignored). Schemas for events are in `lib/analysisSchemas.ts`.
+- UI: `app/page.tsx` renders the client `components/Analyzer.tsx` (input, running, results state machine; reads the stream; fetch_blocked switches to the paste tab; no_identifier/not_found open the study field and offer candidate buttons; quota, rate limit and AI errors link to the example). `components/ResultsView.tsx` is shared with `/examples/[slug]`. Fonts via next/font: Fraunces (headings) and Source Sans 3. Palette and label colors are CSS variables in `app/globals.css`; labels are shown as words (Overstates, Matches, Understates, Not matched, Advice) with a symbol.
+- Hype Gap meter (`components/HypeGapMeter.tsx`): HTML/CSS four-step track (No link, Linked, May cause, Causes); Article marker is a filled circle above the track, Paper a hollow diamond below it, each with a text tag; the span between them is shaded (hatched for overstates, dotted for understates, solid for matches); `role="img"` with an aria-label such as "Article says Causes; Paper supports Linked; gap of 2 steps". The headline card shows a single-marker meter for the calibrated rewrite only; the original headline gets a meter only if it was an extracted claim.
+- Study card source quotes: `StudyProfile.evidence` is a flat list, so design and population show the first non-limitation evidence quotes and sample size shows the evidence quotes containing the number; limitations are verbatim quotes themselves.
+- Highlights come from the backend `highlightWords` and are rendered with <mark>; the UI skips matches inside hyphenated compounds ("all-cause").
+- Fixture: `fixtures/demo/coffee.json` ({slug, synthetic, result}) comes from `eval/runs/phase4a-live.json` via `scripts/make-demo-fixture.ts`, with flags recomputed offline by the current detectDistortions (so no dropped_hedge on the "22 percent" claim) and the synthetic headline set as the article title. The calibrated headline was written from the first claim because the live run had no title. `synthetic: true` shows the banner "Sample article written for testing. The study is real (BMC Medicine, open access); the news article is not." Examples load through `lib/demo.ts` (zod-validated, static params, unknown slug is 404).
+- Footer benchmark numbers live in `lib/benchmarkSummary.ts`; a test checks they appear in `eval/RESULTS.md`.
+- Tests: `tests/ui.test.ts`, `tests/components.test.tsx` (renderToStaticMarkup, no new libraries), `tests/analyzeStream.test.ts`; Playwright `tests/e2e/home.spec.ts` mocks the NDJSON stream with an in-page fetch override (no Gemini), at 390 and 1280 px, saving screenshots to `test-results/screens/` (home, progress, results; cleaned on each run). Wait for networkidle after goto: filling the form before hydration was flaky once.
+- Not done: real-article examples (Phase 5), the abstract-only and partial-result paths were only checked in component tests, no dark mode, no shareable result URL (no database).
+
 ## Known Issues
 
 - Free-tier quota limits are per project and not guaranteed; eval runner must be resumable and throttled.
@@ -107,7 +119,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - [x] Phase 2 — Study profile, claims, quote verifier (F3, F4) (typecheck, 348 unit tests, lint, build green; full live smoke passed 2026-11-30)
 - [x] Phase 3 — Strength comparison + eval harness (F5, F8) (typecheck, tests, lint, build green; train and held-out test splits run 2026-11-30, rubric v2 frozen)
 - [x] Phase 4a — Advice handling, distortion flags, calibration, runAnalysis, /api/analyze (typecheck, 648 unit tests, lint, build green; live run 8 requests 2026-12-02)
-- [ ] Phase 4b — Results UI wired to /api/analyze (F6, F7 display)
+- [x] Phase 4b — Results UI and streaming progress (typecheck, 682 unit tests, lint, build, 11 e2e green 2026-12-02)
 - [ ] Phase 5 — Demo fixtures, polish, deploy, security pass (F9)
 - [ ] Phase 6 — Full eval, README, screenshots, video
 - [ ] Phase 7 — Devpost submission

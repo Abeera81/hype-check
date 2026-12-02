@@ -1,0 +1,378 @@
+{
+  "slug": "coffee",
+  "synthetic": true,
+  "result": {
+    "article": {
+      "title": "Coffee and tea together slash your risk of dying early, huge study proves",
+      "url": null
+    },
+    "paper": {
+      "title": "Consumption of coffee and tea with all-cause and cause-specific mortality: a prospective cohort study.",
+      "doi": "10.1186/s12916-022-02636-2",
+      "pmid": "36397104",
+      "openAccess": true
+    },
+    "study": {
+      "design": "observational",
+      "population": "humans",
+      "sampleSize": 498158,
+      "limitations": [
+        "First, data on coffee and tea consumption were collected through self-reported questionnaires, and potential response bias cannot be ruled out.",
+        "Also, certain baseline information is likely to vary with time during a rather long follow-up period.",
+        "Second, our conclusions may be affected by reverse causation, although results were similar after excluding the first 3 years of follow-up.",
+        "Third, as with any observational study design, residual confounding is possible, especially for smoking.",
+        "Although we have adjusted for pack-years categories of cigarette smoking, we could not avoid the possibility of residual effects due to unmeasured confounders between former and current smokers."
+      ],
+      "evidence": [
+        {
+          "text": "This prospective cohort study included 498,158 participants (37–73 years) from the UK Biobank between 2006 and 2010.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        {
+          "text": "The UK Biobank is a large-scale prospective study that recruited 502,507 participants aged 37–73 years from the general population between 2006 and 2010 [].",
+          "source": "paper",
+          "section": "methods"
+        },
+        {
+          "text": "In total, 498,158 participants (median (IQR) age: 58 [50-63]; 54% female) were included in this analysis.",
+          "source": "paper",
+          "section": "results"
+        },
+        {
+          "text": "In the present study, we excluded participants who were lost to follow-up (n = 1346) or with missing information on coffee or tea consumption (n = 3003) at baseline, leaving 498,158 participants for the primary analysis (Additional file : Fig. S1).",
+          "source": "paper",
+          "section": "methods"
+        },
+        {
+          "text": "First, data on coffee and tea consumption were collected through self-reported questionnaires, and potential response bias cannot be ruled out.",
+          "source": "paper",
+          "section": "discussion"
+        },
+        {
+          "text": "Also, certain baseline information is likely to vary with time during a rather long follow-up period.",
+          "source": "paper",
+          "section": "discussion"
+        },
+        {
+          "text": "Second, our conclusions may be affected by reverse causation, although results were similar after excluding the first 3 years of follow-up.",
+          "source": "paper",
+          "section": "discussion"
+        },
+        {
+          "text": "Third, as with any observational study design, residual confounding is possible, especially for smoking.",
+          "source": "paper",
+          "section": "discussion"
+        },
+        {
+          "text": "Although we have adjusted for pack-years categories of cigarette smoking, we could not avoid the possibility of residual effects due to unmeasured confounders between former and current smokers.",
+          "source": "paper",
+          "section": "discussion"
+        }
+      ]
+    },
+    "claims": [
+      {
+        "id": "c1",
+        "articleSentence": {
+          "text": "Drinking coffee and tea every day protects you from an early death, according to a major new study.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 3,
+        "paperStrength": 1,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "protects"
+          ],
+          "paper": [
+            "associated with",
+            "cause"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c2",
+        "articleSentence": {
+          "text": "Those who drank one to two cups of coffee and two to four cups of tea a day had a 22 percent lower risk of dying from any cause than people who drank neither.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "Specifically, compared with those who did not drink coffee and tea, participants who drank both < 1–2 cups of coffee and 2–4 cups of tea per day were associated with a 22% lower risk for all-cause (HR, 0.78; 95% CI: 0.73–0.85), 24% lower risk for CVD (HR, 0.76; 95% CI: 0.64–0.91), and 31% lower risk for respiratory disease mortality (HR, 0.69; 95% CI: 0.57–0.83).",
+          "source": "paper",
+          "section": "results"
+        },
+        "articleStrength": 1,
+        "paperStrength": 1,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "lower",
+            "cause"
+          ],
+          "paper": [
+            "associated with",
+            "lower",
+            "cause"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c3",
+        "articleSentence": {
+          "text": "Researchers followed nearly half a million British adults for more than a decade and found that people who enjoyed both drinks were far less likely to die from heart disease, lung disease and other causes.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 1,
+        "paperStrength": 1,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "likely",
+            "causes"
+          ],
+          "paper": [
+            "associated with",
+            "cause"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c4",
+        "articleSentence": {
+          "text": "The combination also cut the risk of dying from heart disease and lung disease.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 3,
+        "paperStrength": 1,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "cut"
+          ],
+          "paper": [
+            "associated with",
+            "cause"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c5",
+        "articleSentence": {
+          "text": "Doctors should tell patients to drink two to three cups of tea a day alongside their morning coffee.",
+          "source": "article"
+        },
+        "paperSentence": null,
+        "articleStrength": null,
+        "paperStrength": null,
+        "label": "advice",
+        "highlight": {
+          "article": [],
+          "paper": []
+        },
+        "isAdvice": true,
+        "context": null
+      },
+      {
+        "id": "c6",
+        "articleSentence": {
+          "text": "If you want to live longer, switch your breakfast to a cup of coffee and a pot of tea today.",
+          "source": "article"
+        },
+        "paperSentence": null,
+        "articleStrength": null,
+        "paperStrength": null,
+        "label": "advice",
+        "highlight": {
+          "article": [],
+          "paper": []
+        },
+        "isAdvice": true,
+        "context": null
+      },
+      {
+        "id": "c7",
+        "articleSentence": {
+          "text": "The findings mean that coffee and tea are good for everyone's heart, the news site reported.",
+          "source": "article"
+        },
+        "paperSentence": null,
+        "articleStrength": 3,
+        "paperStrength": null,
+        "label": "unpaired",
+        "highlight": {
+          "article": [],
+          "paper": []
+        },
+        "isAdvice": false,
+        "context": null
+      }
+    ],
+    "flags": [
+      {
+        "type": "causal_from_observational",
+        "claimId": "c1",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "Drinking coffee and tea every day protects you from an early death, according to a major new study.",
+            "source": "article"
+          },
+          {
+            "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "dropped_hedge",
+        "claimId": "c1",
+        "explanation": "The paper words this finding cautiously, and the article states it without any hedge.",
+        "evidence": [
+          {
+            "text": "Drinking coffee and tea every day protects you from an early death, according to a major new study.",
+            "source": "article"
+          },
+          {
+            "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "causal_from_observational",
+        "claimId": "c4",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "The combination also cut the risk of dying from heart disease and lung disease.",
+            "source": "article"
+          },
+          {
+            "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "dropped_hedge",
+        "claimId": "c4",
+        "explanation": "The paper words this finding cautiously, and the article states it without any hedge.",
+        "evidence": [
+          {
+            "text": "The combination also cut the risk of dying from heart disease and lung disease.",
+            "source": "article"
+          },
+          {
+            "text": "In this large prospective study, separate and combined coffee and tea consumption were inversely associated with all-cause and cause-specific mortality.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "advice_not_in_paper",
+        "claimId": "c5",
+        "explanation": "The article gives advice, but the paper contains no recommendation of its own that this advice could be based on.",
+        "evidence": [
+          {
+            "text": "Doctors should tell patients to drink two to three cups of tea a day alongside their morning coffee.",
+            "source": "article"
+          }
+        ]
+      },
+      {
+        "type": "advice_not_in_paper",
+        "claimId": "c6",
+        "explanation": "The article gives advice, but the paper contains no recommendation of its own that this advice could be based on.",
+        "evidence": [
+          {
+            "text": "If you want to live longer, switch your breakfast to a cup of coffee and a pot of tea today.",
+            "source": "article"
+          }
+        ]
+      },
+      {
+        "type": "causal_from_observational",
+        "claimId": "c7",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "The findings mean that coffee and tea are good for everyone's heart, the news site reported.",
+            "source": "article"
+          },
+          {
+            "text": "This prospective cohort study included 498,158 participants (37–73 years) from the UK Biobank between 2006 and 2010.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      }
+    ],
+    "calibratedHeadline": {
+      "text": "Coffee and tea consumption associated with risk of mortality in prospective study",
+      "strength": 1,
+      "fallbackUsed": false
+    },
+    "meta": {
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "durationMs": 8759,
+      "droppedQuotes": 0,
+      "timingsMs": {
+        "ingestArticle": 5,
+        "resolvePaper": 124,
+        "extractClaims": 1870,
+        "profileStudy": 2664,
+        "pairEvidence": 2480,
+        "rateStrength": 1667,
+        "detectDistortions": 16,
+        "calibrate": 1789
+      },
+      "requests": 8
+    },
+    "stageErrors": [],
+    "candidates": [
+      {
+        "kind": "doi",
+        "value": "10.1186/s12916-022-02636-2",
+        "source": "user"
+      }
+    ],
+    "chosenCandidate": {
+      "kind": "doi",
+      "value": "10.1186/s12916-022-02636-2",
+      "source": "user"
+    },
+    "fullTextStatus": "ok",
+    "textSource": "full_text",
+    "source": "europepmc"
+  }
+}

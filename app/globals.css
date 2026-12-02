@@ -1,26 +1,117 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #faf6ee;
+  --paper-raised: #fffdf8;
+  --ink: #1b1a17;
+  --ink-muted: #55524a;
+  --rule: #d9d2c3;
+  --focus: #1d4ed8;
+
+  --exag-ink: #8a2c0d;
+  --exag-bg: #fbe3d4;
+  --exag-line: #c2410c;
+  --match-ink: #14532d;
+  --match-bg: #dcefdc;
+  --match-line: #2f7d4a;
+  --down-ink: #1e3a8a;
+  --down-bg: #dbe6fb;
+  --down-line: #3b66c4;
+  --neutral-ink: #3f3d38;
+  --neutral-bg: #ebe7de;
+  --neutral-line: #8a8578;
+  --mark: #ffe58a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: var(--paper);
+  --color-raised: var(--paper-raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+  --color-exag-ink: var(--exag-ink);
+  --color-exag-bg: var(--exag-bg);
+  --color-exag-line: var(--exag-line);
+  --color-match-ink: var(--match-ink);
+  --color-match-bg: var(--match-bg);
+  --color-match-line: var(--match-line);
+  --color-down-ink: var(--down-ink);
+  --color-down-bg: var(--down-bg);
+  --color-down-line: var(--down-line);
+  --color-neutral-ink: var(--neutral-ink);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-line: var(--neutral-line);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-heading), Georgia, "Times New Roman", serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+mark {
+  background: var(--mark);
+  color: var(--ink);
+  padding: 0 0.12em;
+  border-radius: 2px;
+  font-weight: 600;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.gap-span-exag {
+  background-color: color-mix(in srgb, var(--exag-line) 28%, transparent);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--exag-line) 0,
+    var(--exag-line) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+  border: 1px solid var(--exag-line);
+}
+
+.gap-span-down {
+  background-color: color-mix(in srgb, var(--down-line) 22%, transparent);
+  border: 2px dotted var(--down-line);
+}
+
+.gap-span-match {
+  background-color: color-mix(in srgb, var(--match-line) 30%, transparent);
+  border: 1px solid var(--match-line);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
 }
