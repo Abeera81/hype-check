@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AnalysisClaim } from "@/lib/analysisSchemas";
 import { BENCHMARK_SUMMARY, benchmarkLine } from "@/lib/benchmarkSummary";
-import { groupClaims, summarizeClaims } from "@/lib/ui/claims";
+import { countClaims, groupClaims, summarizeClaims, topClaim } from "@/lib/ui/claims";
+import { mergeFlags } from "@/lib/ui/flags";
 import { highlightSegments } from "@/lib/ui/highlight";
 import { createNdjsonParser } from "@/lib/ui/ndjson";
 import { classifyPaperField } from "@/lib/ui/paperField";
@@ -134,5 +135,68 @@ describe("benchmark line", () => {
     expect(results).toContain(BENCHMARK_SUMMARY.directPromptingMacroF1);
     expect(results).toContain(`(95% CI ${BENCHMARK_SUMMARY.differenceCi.replace(" to ", " to ")})`);
     expect(benchmarkLine()).toContain(BENCHMARK_SUMMARY.differenceCi);
+  });
+});
+
+describe("counters and top claim", () => {
+  const claims = [
+    claim("c1", "exaggerates", 3, 1),
+    claim("c2", "exaggerates", 2, 1),
+    claim("c3", "matches", 1, 1),
+    claim("c4", "advice", null, null),
+    claim("c5", "unpaired", 3, null),
+  ];
+
+  it("counts only non-empty boxes with labels", () => {
+    expect(countClaims(claims).map((box) => [box.key, box.count])).toEqual([
+      ["exaggerates", 2],
+      ["matches", 1],
+      ["advice-missing", 1],
+      ["unpaired", 1],
+    ]);
+  });
+
+  it("picks the biggest overstatement, and none when nothing overstates", () => {
+    expect(topClaim(claims)?.id).toBe("c1");
+    expect(topClaim([claim("c3", "matches", 1, 1)])).toBeNull();
+    expect(topClaim([])).toBeNull();
+  });
+});
+
+describe("mergeFlags", () => {
+  const quote = (text: string, source: "article" | "paper" = "article") => ({ text, source });
+  const flag = (type: Parameters<typeof mergeFlags>[0][number]["type"], evidence = [quote("a")]) => ({
+    type,
+    claimId: "c1",
+    explanation: type + " explained.",
+    evidence,
+  });
+
+  it("merges causal wording and a dropped hedge into one line with deduplicated evidence", () => {
+    const merged = mergeFlags([
+      flag("causal_from_observational", [quote("a"), quote("p", "paper")]),
+      flag("dropped_hedge", [quote("a"), quote("p", "paper")]),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].title).toBe("Causal wording, caution dropped");
+    expect(merged[0].types).toEqual(["causal_from_observational", "dropped_hedge"]);
+    expect(merged[0].evidence).toHaveLength(2);
+    expect(merged[0].explanation).toContain("causal_from_observational explained.");
+    expect(merged[0].explanation).toContain("dropped_hedge explained.");
+  });
+
+  it("merges a model result stated as fact with a dropped hedge", () => {
+    expect(mergeFlags([flag("model_result_as_real_world"), flag("dropped_hedge")])[0].title).toBe(
+      "Model result as fact, caution dropped",
+    );
+  });
+
+  it("keeps unrelated flags and lone flags separate", () => {
+    expect(mergeFlags([flag("causal_from_observational"), flag("animal_to_human")]).map((entry) => entry.title)).toEqual([
+      "Causal wording",
+      "Animal result as human",
+    ]);
+    expect(mergeFlags([flag("dropped_hedge")]).map((entry) => entry.title)).toEqual(["Caution dropped"]);
+    expect(mergeFlags([])).toEqual([]);
   });
 });

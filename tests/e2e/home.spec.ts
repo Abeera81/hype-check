@@ -52,7 +52,10 @@ for (const viewport of viewports) {
       await expect(
         page.getByRole("heading", { level: 1, name: "See where the headline outruns the science." }),
       ).toBeVisible();
-      await expect(page.getByText("Science news vs. the study it cites")).toBeVisible();
+      await expect(page.getByText("One headline. One study. Every claim checked.")).toBeVisible();
+      await expect(page.getByRole("img", { name: "Evidence, not verdicts" })).toBeVisible();
+      await expect(page.getByTestId("home-preview")).toBeVisible();
+      await expect(page.getByTestId("home-preview").getByTestId("claim-card")).toBeVisible();
       await expect(page.getByText("Paste a science news article.", { exact: false })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Article link" })).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("tab", { name: "Paste article text" })).toBeVisible();
@@ -179,8 +182,12 @@ for (const viewport of viewports) {
       expect(await page.getByTestId("claim-card").count()).toBeGreaterThanOrEqual(3);
       await expect(page.getByTestId("claim-card").first()).toHaveAttribute("data-label", "exaggerates");
       await expect(page.getByTestId("claim-card").first().getByText("The article said")).toBeVisible();
+      if (viewport.name === "mobile") {
+        await expect(page.getByTestId("claim-card").first().getByText("The paper found")).toBeHidden();
+        await page.getByTestId("claim-card").first().getByRole("button", { name: "Paper" }).click();
+      }
       await expect(page.getByTestId("claim-card").first().getByText("The paper found")).toBeVisible();
-      await expect(page.getByTestId("claim-card").first().locator("mark").first()).toBeVisible();
+      await expect(page.getByTestId("claim-card").first().locator("mark:visible").first()).toBeVisible();
       await expect(page.getByTestId("claim-card").first().getByTestId("hype-gap-meter")).toBeVisible();
       await expect(page.getByTestId("claim-card").first().getByRole("img")).toHaveAttribute(
         "aria-label",
@@ -188,15 +195,18 @@ for (const viewport of viewports) {
       );
       await expect(page.getByTestId("advice-section")).toContainText("The study doesn't make this recommendation.");
       await expect(page.getByTestId("unpaired-section")).toContainText("We couldn't find where the paper reports this");
-      await expect(page.getByRole("heading", { name: "How this works" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+      await expect(page.getByText("Built for SLAY HACKS 2026")).toBeVisible();
+      await expect(page.getByTestId("masthead-quote")).toContainText("Drinking coffee and tea every day protects you");
+      await expect(page.getByTestId("counter-row")).toContainText("Overstates");
       await expect(page.getByText("0.583 against 0.363")).toBeVisible();
       await expect(page.getByRole("link", { name: "See the full results" })).toHaveAttribute(
         "href",
         /eval\/RESULTS\.md/,
       );
 
-      const flag = page.locator('[data-flag="causal_from_observational"]').first();
-      await expect(flag).toContainText("Causal wording for an observational study");
+      const flag = page.locator('[data-flag~="causal_from_observational"]').first();
+      await expect(flag).toContainText("Causal wording, caution dropped");
       await flag.getByText("Show the evidence").click();
       await expect(flag.locator("q").first()).toBeVisible();
 
@@ -204,8 +214,79 @@ for (const viewport of viewports) {
       expect(apiCalls).toEqual([]);
       await page.screenshot({ path: `${SCREENS}/results-${viewport.name}.png`, fullPage: true });
     });
+
+    test("claim deck navigates by buttons, picker and arrow keys, and offers an all-claims list", async ({ page }) => {
+      await page.goto("/examples/coffee");
+      await page.waitForLoadState("networkidle");
+      const deck = page.getByTestId("claim-deck");
+      await expect(deck).toHaveAttribute("data-mode", "deck");
+      const visibleCards = () => deck.locator('.claim-slot:not([hidden]) [data-testid="claim-card"]');
+      await expect(visibleCards()).toHaveCount(1);
+      await expect(visibleCards().first()).toContainText("Claim 01 / 04");
+
+      await deck.getByRole("button", { name: "Next claim" }).click();
+      await expect(visibleCards().first()).toContainText("Claim 02 / 04");
+      await expect(deck.getByRole("button", { name: "Claim 2 of 4" })).toHaveAttribute("aria-current", "true");
+
+      await deck.getByRole("button", { name: "Claim 4 of 4" }).click();
+      await expect(visibleCards().first()).toContainText("Claim 04 / 04");
+      await expect(deck.getByRole("button", { name: "Next claim" })).toBeDisabled();
+
+      await deck.getByRole("button", { name: "Previous claim" }).focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(visibleCards().first()).toContainText("Claim 03 / 04");
+      await page.keyboard.press("ArrowRight");
+      await expect(visibleCards().first()).toContainText("Claim 04 / 04");
+      await page.screenshot({ path: `${SCREENS}/deck-${viewport.name}.png`, fullPage: false });
+
+      await deck.getByRole("button", { name: "All claims" }).click();
+      await expect(deck).toHaveAttribute("data-mode", "list");
+      await expect(deck.locator('[data-testid="claim-card"]:visible')).toHaveCount(4);
+      await expect(deck.getByRole("button", { name: "Next claim" })).toHaveCount(0);
+      await deck.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SCREENS}/list-${viewport.name}.png`, fullPage: false });
+    });
+
+    test("reduced motion starts in the all-claims list", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/examples/coffee");
+      await expect(page.getByTestId("claim-deck")).toHaveAttribute("data-mode", "list");
+      await expect(page.getByTestId("claim-deck").locator('[data-testid="claim-card"]:visible')).toHaveCount(4);
+    });
   });
 }
+
+test.describe("narrow screens", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the article and paper toggle shows one column at a time", async ({ page }) => {
+    await page.goto("/examples/coffee");
+    await page.waitForLoadState("networkidle");
+    const card = page.getByTestId("claim-card").first();
+    const article = card.getByRole("region", { name: "The article said" });
+    const paper = card.getByRole("region", { name: "The paper found" });
+    await expect(article).toBeVisible();
+    await expect(paper).toBeHidden();
+    await card.getByRole("button", { name: "Paper" }).click();
+    await expect(paper).toBeVisible();
+    await expect(article).toBeHidden();
+    await expect(card.getByRole("button", { name: "Paper" })).toHaveAttribute("aria-pressed", "true");
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SCREENS}/toggle-mobile.png`, fullPage: false });
+  });
+});
+
+test.describe("wide screens", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("both columns are visible side by side and the toggle is hidden", async ({ page }) => {
+    await page.goto("/examples/coffee");
+    const card = page.getByTestId("claim-card").first();
+    await expect(card.getByRole("region", { name: "The article said" })).toBeVisible();
+    await expect(card.getByRole("region", { name: "The paper found" })).toBeVisible();
+    await expect(card.getByRole("group", { name: "Choose which side to read" })).toBeHidden();
+  });
+});
 
 test("unknown example slugs return 404", async ({ page }) => {
   const response = await page.goto("/examples/does-not-exist");

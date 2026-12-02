@@ -27,16 +27,18 @@ export function InputForm({
     { key: "text" as const, label: "Paste article text" },
   ];
   const canSubmit = form.tab === "url" ? form.url.trim() !== "" : form.text.trim() !== "";
+  const fieldClass = "mt-1 w-full border border-ink bg-card-alt px-3 py-2";
 
   return (
     <form
-      className="space-y-4"
+      className="record space-y-4 p-4 md:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSubmit && !disabled) onSubmit();
       }}
     >
-      <div role="tablist" aria-label="How to provide the article" className="flex gap-2 border-b border-rule">
+      <p className="label-mono text-muted">Record · New check</p>
+      <div role="tablist" aria-label="How to provide the article" className="flex gap-2 border-b border-ink">
         {tabs.map((tab, index) => (
           <button
             key={tab.key}
@@ -53,8 +55,8 @@ export function InputForm({
                 onChange({ ...form, tab: tabs[(index + 1) % tabs.length].key });
               }
             }}
-            className={`-mb-px border-b-4 px-3 py-2 font-semibold ${
-              form.tab === tab.key ? "border-ink text-ink" : "border-transparent text-muted"
+            className={`label-mono -mb-px border border-b-0 px-3 py-2 font-medium ${
+              form.tab === tab.key ? "border-ink bg-ink text-card" : "border-transparent text-muted"
             }`}
           >
             {tab.label}
@@ -64,7 +66,7 @@ export function InputForm({
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${form.tab}`}>
         {form.tab === "url" ? (
           <>
-            <label htmlFor={`${baseId}-url`} className="block font-semibold">
+            <label htmlFor={`${baseId}-url`} className="label-mono block font-medium">
               Link to the news article
             </label>
             <input
@@ -75,12 +77,12 @@ export function InputForm({
               placeholder="https://example.com/science-story"
               value={form.url}
               onChange={(event) => onChange({ ...form, url: event.target.value })}
-              className="mt-1 w-full rounded border border-neutral-line bg-raised px-3 py-2"
+              className={fieldClass}
             />
           </>
         ) : (
           <>
-            <label htmlFor={`${baseId}-text`} className="block font-semibold">
+            <label htmlFor={`${baseId}-text`} className="label-mono block font-medium">
               Article text
             </label>
             <textarea
@@ -89,7 +91,7 @@ export function InputForm({
               placeholder="Paste the full text of the article here"
               value={form.text}
               onChange={(event) => onChange({ ...form, text: event.target.value })}
-              className="mt-1 w-full rounded border border-neutral-line bg-raised px-3 py-2"
+              className={fieldClass}
             />
           </>
         )}
@@ -101,24 +103,24 @@ export function InputForm({
           if (open !== form.paperOpen) onChange({ ...form, paperOpen: open });
         }}
       >
-        <summary className="font-semibold underline decoration-dotted underline-offset-4">
+        <summary className="label-mono font-medium underline decoration-dotted underline-offset-4">
           I know which study it is
         </summary>
         <label htmlFor={`${baseId}-paper`} className="mt-2 block text-sm text-muted">
-          A DOI, a PubMed or PMC link, or the pasted abstract
+          A DOI, an arXiv, PubMed or PMC link, or the pasted abstract
         </label>
         <textarea
           id={`${baseId}-paper`}
           rows={3}
           value={form.paper}
           onChange={(event) => onChange({ ...form, paper: event.target.value })}
-          className="mt-1 w-full rounded border border-neutral-line bg-raised px-3 py-2"
+          className={fieldClass}
         />
       </details>
       <button
         type="submit"
         disabled={!canSubmit || disabled}
-        className="rounded bg-ink px-6 py-3 font-semibold text-paper disabled:opacity-50"
+        className="font-display bg-ink px-8 py-3 text-xl text-card disabled:opacity-50"
       >
         Analyze
       </button>

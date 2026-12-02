@@ -26,19 +26,19 @@ export function ResultHeader({
       )
     : -1;
   return (
-    <header className="space-y-3">
-      <p className="text-sm font-semibold uppercase tracking-wide text-muted">Article</p>
-      <h1 className="font-serif text-3xl font-semibold leading-tight md:text-4xl">
+    <header className="record space-y-3 p-4 md:p-6">
+      <p className="label-mono text-muted">Record · Article</p>
+      <h1 className="text-4xl leading-none md:text-6xl">
         {result.article.url ? (
-          <a href={result.article.url} className="underline decoration-1 underline-offset-4" rel="noopener noreferrer">
+          <a href={result.article.url} className="underline decoration-2 underline-offset-4" rel="noopener noreferrer">
             {result.article.title ?? result.article.url}
           </a>
         ) : (
           (result.article.title ?? "Pasted article")
         )}
       </h1>
-      <p className="text-sm font-semibold uppercase tracking-wide text-muted">Compared with the study</p>
-      <p className="font-serif text-xl leading-snug">
+      <p className="label-mono text-muted">Compared with the study</p>
+      <p className="text-xl font-semibold leading-snug">
         {href ? (
           <a href={href} className="underline decoration-1 underline-offset-4" rel="noopener noreferrer">
             {result.paper.title}
@@ -47,12 +47,10 @@ export function ResultHeader({
           result.paper.title
         )}
       </p>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="rounded border border-neutral-line bg-neutral-bg px-2 py-0.5 font-semibold text-neutral-ink">
-          Source: {sourceName}
-        </span>
+      <div className="label-mono flex flex-wrap items-center gap-3">
+        <span className="border border-ink px-2 py-0.5 font-medium">Source: {sourceName}</span>
         {result.paper.field ? (
-          <span className="rounded border border-neutral-line bg-neutral-bg px-2 py-0.5 font-semibold text-neutral-ink">
+          <span className="border border-ink px-2 py-0.5 font-medium">
             Field: {result.paper.field}
             {result.paper.year ? `, ${result.paper.year}` : ""}
           </span>
@@ -60,15 +58,15 @@ export function ResultHeader({
         {result.textSource === "full_text" ? (
           <span className="text-muted">Full text read</span>
         ) : (
-          <span className="rounded border border-exag-line bg-exag-bg px-2 py-0.5 font-semibold text-exag-ink">
+          <span className="bg-gold px-2 py-0.5 font-medium text-ink">
             {result.textSource === "pasted" ? "Based on the abstract you pasted" : "Only the abstract was available"}
           </span>
         )}
         {onPickCandidate && result.candidates.length > 1 ? (
           <label className="flex items-center gap-2">
-            <span className="font-semibold">Wrong study?</span>
+            <span className="font-medium">Wrong study?</span>
             <select
-              className="rounded border border-neutral-line bg-raised px-2 py-1"
+              className="border border-ink bg-card px-2 py-1 normal-case tracking-normal"
               value=""
               onChange={(event) => {
                 if (event.target.value !== "") onPickCandidate(Number(event.target.value));

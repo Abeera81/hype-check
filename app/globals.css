@@ -1,54 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #faf6ee;
-  --paper-raised: #fffdf8;
-  --ink: #1b1a17;
-  --ink-muted: #55524a;
-  --rule: #d9d2c3;
+  --page: #b9ab92;
+  --card: #f2ebdd;
+  --card-alt: #e7dcc8;
+  --ink: #24201b;
+  --muted: #625d55;
+  --red: #c94732;
+  --red-ink: #a5301f;
+  --gold: #d7a83e;
+  --green-ink: #2f5d3a;
+  --blue-ink: #2b4f86;
+  --hl-red: #ebc1b4;
+  --hl-gold: #ebd7a0;
   --focus: #1d4ed8;
-
-  --exag-ink: #8a2c0d;
-  --exag-bg: #fbe3d4;
-  --exag-line: #c2410c;
-  --match-ink: #14532d;
-  --match-bg: #dcefdc;
-  --match-line: #2f7d4a;
-  --down-ink: #1e3a8a;
-  --down-bg: #dbe6fb;
-  --down-line: #3b66c4;
-  --neutral-ink: #3f3d38;
-  --neutral-bg: #ebe7de;
-  --neutral-line: #8a8578;
-  --mark: #ffe58a;
 }
 
 @theme inline {
-  --color-paper: var(--paper);
-  --color-raised: var(--paper-raised);
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-card-alt: var(--card-alt);
   --color-ink: var(--ink);
-  --color-muted: var(--ink-muted);
-  --color-rule: var(--rule);
-  --color-exag-ink: var(--exag-ink);
-  --color-exag-bg: var(--exag-bg);
-  --color-exag-line: var(--exag-line);
-  --color-match-ink: var(--match-ink);
-  --color-match-bg: var(--match-bg);
-  --color-match-line: var(--match-line);
-  --color-down-ink: var(--down-ink);
-  --color-down-bg: var(--down-bg);
-  --color-down-line: var(--down-line);
-  --color-neutral-ink: var(--neutral-ink);
-  --color-neutral-bg: var(--neutral-bg);
-  --color-neutral-line: var(--neutral-line);
-  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-heading), Georgia, "Times New Roman", serif;
+  --color-muted: var(--muted);
+  --color-red: var(--red);
+  --color-red-ink: var(--red-ink);
+  --color-gold: var(--gold);
+  --color-green-ink: var(--green-ink);
+  --color-blue-ink: var(--blue-ink);
+  --color-hl-red: var(--hl-red);
+  --color-hl-gold: var(--hl-gold);
+  --font-display: var(--font-display), "Arial Narrow", sans-serif;
+  --font-serif: var(--font-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
+@layer base {
 body {
-  background: var(--paper);
+  background: var(--page);
   color: var(--ink);
-  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
   font-size: 1.0625rem;
   line-height: 1.6;
 }
@@ -56,48 +46,121 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-heading), Georgia, "Times New Roman", serif;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+}
+
+@layer components {
+.font-display {
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+.label-mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 2px;
-}
-
-mark {
-  background: var(--mark);
-  color: var(--ink);
-  padding: 0 0.12em;
-  border-radius: 2px;
-  font-weight: 600;
 }
 
 summary {
   cursor: pointer;
 }
 
+.record {
+  background: var(--card);
+  border: 1px solid var(--ink);
+}
+
+.record-alt {
+  background: var(--card-alt);
+  border: 1px solid var(--ink);
+}
+
+.deck-card {
+  background: var(--card);
+  border: 1px solid var(--ink);
+  box-shadow:
+    5px 5px 0 var(--card-alt),
+    5px 5px 0 1px var(--ink),
+    10px 10px 0 var(--card),
+    10px 10px 0 1px var(--ink);
+  margin-right: 10px;
+  margin-bottom: 10px;
+}
+
+.list-card {
+  background: var(--card);
+  border: 1px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--card-alt), 4px 4px 0 1px var(--ink);
+  margin-right: 4px;
+  margin-bottom: 4px;
+}
+
+.hl-article {
+  background: var(--hl-red);
+  color: var(--ink);
+  border-bottom: 2px solid var(--red);
+  padding: 0 0.1em;
+  font-weight: 600;
+}
+
+.hl-paper {
+  background: var(--hl-gold);
+  color: var(--ink);
+  border-bottom: 2px solid var(--gold);
+  padding: 0 0.1em;
+  font-weight: 600;
+}
+
+.stamp-badge {
+  display: inline-block;
+  border: 3px solid var(--red);
+  border-radius: 4px;
+  color: var(--red);
+  padding: 0.1rem 0.6rem;
+  transform: rotate(-5deg);
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .gap-span-exag {
-  background-color: color-mix(in srgb, var(--exag-line) 28%, transparent);
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--exag-line) 0,
-    var(--exag-line) 2px,
-    transparent 2px,
-    transparent 6px
-  );
-  border: 1px solid var(--exag-line);
+  background-color: color-mix(in srgb, var(--red) 25%, transparent);
+  background-image: repeating-linear-gradient(135deg, var(--red) 0, var(--red) 2px, transparent 2px, transparent 6px);
+  border: 1px solid var(--red);
 }
 
 .gap-span-down {
-  background-color: color-mix(in srgb, var(--down-line) 22%, transparent);
-  border: 2px dotted var(--down-line);
+  background-color: color-mix(in srgb, var(--blue-ink) 18%, transparent);
+  border: 2px dotted var(--blue-ink);
 }
 
 .gap-span-match {
-  background-color: color-mix(in srgb, var(--match-line) 30%, transparent);
-  border: 1px solid var(--match-line);
+  background-color: color-mix(in srgb, var(--green-ink) 25%, transparent);
+  border: 1px solid var(--green-ink);
+}
 }
 
 @keyframes spin {
@@ -113,5 +176,37 @@ summary {
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .deck-card {
+    box-shadow:
+      3px 3px 0 var(--card-alt),
+      3px 3px 0 1px var(--ink),
+      6px 6px 0 var(--card),
+      6px 6px 0 1px var(--ink);
+    margin-right: 6px;
+    margin-bottom: 6px;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .claim-slot[hidden] {
+    display: block !important;
+  }
+
+  .deck-card,
+  .list-card {
+    box-shadow: none;
+    break-inside: avoid;
   }
 }

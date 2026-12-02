@@ -1,17 +1,19 @@
 import type { ExtendedFlag } from "@/lib/analysisSchemas";
-import { FLAG_TITLES } from "@/lib/ui/claims";
+import { mergeFlags } from "@/lib/ui/flags";
 import { QuoteDisclosure } from "./QuoteDisclosure";
 
 export function FlagList({ flags }: { flags: ExtendedFlag[] }) {
-  if (flags.length === 0) return null;
+  const merged = mergeFlags(flags);
+  if (merged.length === 0) return null;
   return (
-    <ul className="mt-3 space-y-2" aria-label="Flags">
-      {flags.map((flag, index) => (
-        <li key={`${flag.type}-${index}`} data-flag={flag.type} className="rounded border border-rule bg-paper px-3 py-2">
-          <p className="text-sm">
+    <ul className="mt-4 space-y-2" aria-label="Flags">
+      {merged.map((flag) => (
+        <li key={flag.types.join("+")} data-flag={flag.types.join(" ")} className="record-alt px-3 py-2">
+          <p className="label-mono font-medium text-red-ink">
             <span aria-hidden="true">⚑ </span>
-            <strong>{FLAG_TITLES[flag.type]}.</strong> {flag.explanation}
+            {flag.title}
           </p>
+          <p className="mt-1 text-[0.95rem] leading-snug">{flag.explanation}</p>
           <QuoteDisclosure summary="Show the evidence" quotes={flag.evidence} />
         </li>
       ))}

@@ -71,7 +71,9 @@ describe("ResultsView on the coffee fixture", () => {
     expect(html).toContain('data-testid="advice-section"');
     expect(html).toContain("The study doesn&#x27;t make this recommendation.");
     expect(html).toContain('data-testid="unpaired-section"');
-    expect(html).toContain("How this works");
+    expect(html).toContain("How it works");
+    expect(html).toContain("About the project");
+    expect(html).toContain("Built for SLAY HACKS 2026");
     expect(html).toContain("does not tell you whether a claim is true or false");
   });
 
@@ -80,13 +82,15 @@ describe("ResultsView on the coffee fixture", () => {
     expect(cards).toBe(result.claims.filter((claim) => ["exaggerates", "matches", "downplays"].includes(claim.label)).length);
     expect(html).toContain("The article said");
     expect(html).toContain("The paper found");
-    expect(html).toContain("<mark>");
+    expect(html).toContain('class="hl-article"');
+    expect(html).toContain('class="hl-paper"');
+    expect(html).toContain(">01</span>");
     expect(html).toContain("Overstates");
   });
 
   it("shows flags with evidence disclosures and plain titles", () => {
-    expect(html).toContain("Causal wording for an observational study");
-    expect(html).toContain("Caution dropped");
+    expect(html).toContain("Causal wording, caution dropped");
+    expect(html).toContain('data-flag="causal_from_observational dropped_hedge"');
     expect(html).toContain("Show the evidence");
   });
 
@@ -166,7 +170,7 @@ describe("all-science wording and metadata", () => {
   });
 
   it("shows the new flag with its plain title", () => {
-    expect(html).toContain("Model result presented as observed fact");
+    expect(html).toContain("Model result as fact");
   });
 
   it("states the benchmark scope in the footer", () => {
@@ -176,5 +180,91 @@ describe("all-science wording and metadata", () => {
 
   it("omits the field badge when there is no field", () => {
     expect(renderToStaticMarkup(<ResultsView result={result} />)).not.toContain("Field:");
+  });
+});
+
+describe("archive-record redesign", () => {
+  const html = renderToStaticMarkup(<ResultsView result={result} />);
+
+  it("shows the masthead with the most exaggerated claim as a quote", () => {
+    expect(html).toContain('data-testid="masthead-quote"');
+    expect(html).toContain("Drinking coffee and tea every day protects you from an early death");
+    expect(html).toContain("Article · Claim 01 · Overstates");
+    expect(html).toContain('aria-label="Evidence, not verdicts"');
+  });
+
+  it("falls back to the original headline when nothing overstates", () => {
+    const calm: FullAnalysis = {
+      ...result,
+      claims: result.claims.map((claim) =>
+        claim.label === "exaggerates" ? { ...claim, label: "matches", articleStrength: 1, paperStrength: 1 } : claim,
+      ),
+    };
+    const calmHtml = renderToStaticMarkup(<ResultsView result={calm} />);
+    expect(calmHtml).toContain("Article · Original headline");
+    expect(calmHtml).toContain("Coffee and tea together slash your risk of dying early, huge study proves");
+  });
+
+  it("shows the tagline in the masthead when there is neither a claim nor a title", () => {
+    const bare: FullAnalysis = { ...result, claims: [], article: { title: null, url: null } };
+    expect(renderToStaticMarkup(<ResultsView result={bare} />)).not.toContain('data-testid="masthead-quote"');
+  });
+
+  it("shows stamped counter boxes with big numbers and mono labels", () => {
+    expect(html).toContain('data-testid="counter-row"');
+    expect(html).toContain('data-counter="exaggerates"');
+    expect(html).toContain("Advice not in study");
+    expect(html).toContain("Not found");
+  });
+
+  it("renders the claim deck with every card in the DOM and controls for navigation", () => {
+    expect(html).toContain('data-testid="claim-deck"');
+    expect(html).toContain('aria-roledescription="carousel"');
+    expect(html).toContain('aria-label="Previous claim"');
+    expect(html).toContain('aria-label="Next claim"');
+    expect(html).toContain('aria-label="Pick a claim"');
+    expect(html).toContain("All claims");
+    const slots = html.split('class="claim-slot"').length - 1;
+    expect(slots).toBe(4);
+    expect(html.split("hidden=").length - 1).toBeGreaterThanOrEqual(3);
+  });
+
+  it("renders the label word in the display font and a stamp for overstates", () => {
+    expect(html).toContain("stamp-badge");
+    expect(html).toContain('data-testid="label-word"');
+  });
+
+  it("offers the article and paper toggle for narrow screens", () => {
+    expect(html).toContain('aria-label="Choose which side to read"');
+    expect(html).toContain('aria-pressed="true"');
+  });
+
+  it("puts both markers on the headline dial only when the original headline was rated", () => {
+    const titleClaim = result.claims[0];
+    const rated: FullAnalysis = {
+      ...result,
+      article: { ...result.article, title: titleClaim.articleSentence.text },
+      claims: result.claims.map((claim, index) => (index === 0 ? { ...claim, articleStrength: 3 } : claim)),
+    };
+    const both = renderToStaticMarkup(<ResultsView result={rated} />);
+    const dial = both.split('data-testid="headline-dial"')[1].split("</section>")[0];
+    expect(dial).toContain("Original");
+    expect(dial).toContain("Rewrite");
+    const single = html.split('data-testid="headline-dial"')[1].split("</section>")[0];
+    expect(single).not.toContain("Original");
+    expect(single).toContain("Rewrite");
+    expect(single).toContain("No link");
+    expect(single).toContain("Causes");
+  });
+
+  it("shows the study record metadata line", () => {
+    expect(html).toContain('data-testid="study-metadata"');
+    expect(html).toContain("Observational study · Humans · N 498,158");
+  });
+
+  it("uses the three-column footer with the privacy note and the evidence-not-verdict statement", () => {
+    expect(html).toContain("Free-tier inputs may be used by Google");
+    expect(html).toContain(">01<");
+    expect(html).toContain(">04<");
   });
 });

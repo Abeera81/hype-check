@@ -9,14 +9,7 @@ const SPAN_CLASS: Record<MeterTone, string> = {
   exaggerates: "gap-span-exag",
   matches: "gap-span-match",
   downplays: "gap-span-down",
-  neutral: "",
-};
-
-const MARKER_COLOR: Record<MeterTone, string> = {
-  exaggerates: "var(--exag-ink)",
-  matches: "var(--match-ink)",
-  downplays: "var(--down-ink)",
-  neutral: "var(--neutral-ink)",
+  neutral: "gap-span-match",
 };
 
 function center(strength: Strength): string {
@@ -43,20 +36,19 @@ export function HypeGapMeter({
   bottom?: MeterMarker;
   tone: MeterTone;
 }) {
-  const color = MARKER_COLOR[tone];
   const showSpan = top && bottom && top.strength !== bottom.strength;
   const low = top && bottom ? Math.min(top.strength, bottom.strength) : 0;
   const steps = top && bottom ? Math.abs(top.strength - bottom.strength) : 0;
 
   return (
     <div data-testid="hype-gap-meter" className="w-full select-none">
-      <div role="img" aria-label={describeMeter(top, bottom)} className="relative h-[104px] w-full">
-        <div className="absolute left-[12.5%] right-[12.5%] top-[51px] h-[2px] bg-neutral-line" aria-hidden="true" />
+      <div role="img" aria-label={describeMeter(top, bottom)} className="relative h-[112px] w-full">
+        <div className="absolute left-[12.5%] right-[12.5%] top-[55px] h-px bg-ink" aria-hidden="true" />
         {STRENGTH_STEPS.map((step) => (
           <span
             key={step.value}
             aria-hidden="true"
-            className="absolute top-[47px] h-[10px] w-[10px] -translate-x-1/2 rounded-full border-2 border-neutral-line bg-paper"
+            className="absolute top-[50px] h-[11px] w-px -translate-x-1/2 bg-ink"
             style={{ left: center(step.value) }}
           />
         ))}
@@ -64,7 +56,7 @@ export function HypeGapMeter({
           <span
             aria-hidden="true"
             data-testid="gap-span"
-            className={`absolute top-[45px] h-[14px] rounded-sm ${SPAN_CLASS[tone]}`}
+            className={`absolute top-[48px] h-[15px] ${SPAN_CLASS[tone]}`}
             style={{ left: center(low as Strength), width: `${steps * 25}%` }}
           />
         ) : null}
@@ -74,15 +66,9 @@ export function HypeGapMeter({
             className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
             style={{ left: center(top.strength) }}
           >
-            <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color }}>
-              {top.name}
-            </span>
-            <span
-              data-testid="marker-top"
-              className="mt-1 block h-[16px] w-[16px] rounded-full border-2"
-              style={{ background: color, borderColor: "var(--ink)" }}
-            />
-            <span className="block h-[10px] w-px" style={{ background: color }} />
+            <span className="label-mono text-[10px] font-medium tracking-[0.15em] text-ink">{top.name}</span>
+            <span data-testid="marker-top" className="mt-1 block h-[16px] w-[16px] bg-ink" />
+            <span className="block h-[12px] w-px bg-ink" />
           </div>
         ) : null}
         {bottom ? (
@@ -91,23 +77,20 @@ export function HypeGapMeter({
             className="absolute bottom-0 flex -translate-x-1/2 flex-col items-center"
             style={{ left: center(bottom.strength) }}
           >
-            <span className="block h-[10px] w-px" style={{ background: color }} />
+            <span className="block h-[12px] w-px bg-ink" />
             <span
               data-testid="marker-bottom"
-              className="mb-1 block h-[14px] w-[14px] rotate-45 border-2 bg-paper"
-              style={{ borderColor: color }}
+              className="mb-1 block h-[14px] w-[14px] rotate-45 border-2 border-ink bg-card"
             />
-            <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color }}>
-              {bottom.name}
-            </span>
+            <span className="label-mono text-[10px] font-medium tracking-[0.15em] text-ink">{bottom.name}</span>
           </div>
         ) : null}
       </div>
-      <div aria-hidden="true" className="grid grid-cols-4 text-center text-xs text-muted sm:text-sm">
+      <div aria-hidden="true" className="label-mono grid grid-cols-4 text-center text-[10px] tracking-[0.1em] sm:text-[11px]">
         {STRENGTH_STEPS.map((step) => {
           const active = top?.strength === step.value || bottom?.strength === step.value;
           return (
-            <span key={step.value} className={active ? "font-bold text-ink" : ""}>
+            <span key={step.value} className={active ? "font-medium text-ink" : "text-muted"}>
               {step.short}
             </span>
           );

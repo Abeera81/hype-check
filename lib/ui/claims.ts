@@ -77,3 +77,25 @@ export const FLAG_TITLES: Record<FullAnalysis["flags"][number]["type"], string> 
   sample_size_omitted: "Small study, size not mentioned",
   model_result_as_real_world: "Model result presented as observed fact",
 };
+
+export type CounterBox = { key: string; label: string; count: number; tone: LabelKind };
+
+export function countClaims(claims: AnalysisClaim[]): CounterBox[] {
+  const count = (label: LabelKind) => claims.filter((claim) => claim.label === label).length;
+  const adviceMissing = claims.filter((claim) => claim.label === "advice" && claim.context === null).length;
+  const adviceCovered = claims.filter((claim) => claim.label === "advice" && claim.context !== null).length;
+  const boxes: CounterBox[] = [
+    { key: "exaggerates", label: "Overstates", count: count("exaggerates"), tone: "exaggerates" },
+    { key: "matches", label: "Matches", count: count("matches"), tone: "matches" },
+    { key: "downplays", label: "Understates", count: count("downplays"), tone: "downplays" },
+    { key: "advice-missing", label: "Advice not in study", count: adviceMissing, tone: "advice" },
+    { key: "advice-covered", label: "Advice with support", count: adviceCovered, tone: "advice" },
+    { key: "unpaired", label: "Not found", count: count("unpaired"), tone: "unpaired" },
+  ];
+  return boxes.filter((box) => box.count > 0);
+}
+
+export function topClaim(claims: AnalysisClaim[]): AnalysisClaim | null {
+  const grouped = groupClaims(claims).compared;
+  return grouped.length > 0 && grouped[0].label === "exaggerates" ? grouped[0] : null;
+}

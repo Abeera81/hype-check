@@ -2,14 +2,23 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { fullAnalysisSchema, type AnalyzeRequest, type FullAnalysis } from "@/lib/analysisSchemas";
+import {
+  fullAnalysisSchema,
+  type AnalysisClaim,
+  type AnalyzeRequest,
+  type ExtendedFlag,
+  type FullAnalysis,
+} from "@/lib/analysisSchemas";
 import { summarizeClaims } from "@/lib/ui/claims";
 import { createNdjsonParser } from "@/lib/ui/ndjson";
 import { classifyPaperField } from "@/lib/ui/paperField";
 import { applyStageEvent, initialStages, type StageState } from "@/lib/ui/stages";
+import { ClaimCard } from "./ClaimCard";
 import { InputForm, type FormState } from "./InputForm";
+import { Masthead } from "./Masthead";
 import { ProgressView } from "./ProgressView";
 import { ResultsView } from "./ResultsView";
+import { Footer } from "./Sections";
 
 type Notice = {
   message: string;
@@ -25,7 +34,9 @@ function summarizeRequest(request: AnalyzeRequest): string {
   return `pasted article text (${length.toLocaleString("en-US")} characters)`;
 }
 
-export function Analyzer() {
+export type PreviewCard = { claim: AnalysisClaim; flags: ExtendedFlag[]; total: number };
+
+export function Analyzer({ preview }: { preview?: PreviewCard | null }) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [phase, setPhase] = useState<"input" | "running" | "results">("input");
   const [stages, setStages] = useState<StageState>(initialStages);
@@ -170,7 +181,7 @@ export function Analyzer() {
             <button type="button" onClick={reset} className="rounded border border-neutral-line px-4 py-2 font-semibold">
               Check another article
             </button>
-            <span role="status" className="text-sm text-muted">
+            <span role="status" className="text-sm text-ink">
               {copied ? "Summary copied." : ""}
             </span>
           </div>
@@ -180,59 +191,81 @@ export function Analyzer() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-10 md:px-6 md:py-14">
-      <div className="space-y-3">
-        <h1 className="font-serif text-4xl font-semibold leading-tight md:text-5xl">
-          See where the headline outruns the science.
-        </h1>
-        <p className="text-lg text-muted">
-          Paste a science news article. We find the study it cites and show, claim by claim, where the wording goes beyond
-          the evidence, with the exact quotes from both.
-        </p>
-      </div>
-
-      {notice ? (
-        <div role="alert" data-testid="notice" className="rounded border border-exag-line bg-exag-bg p-4 text-exag-ink">
-          <p className="font-semibold">{notice.message}</p>
-          {notice.showExample ? (
-            <p className="mt-1">
-              <Link href="/examples/coffee" className="underline underline-offset-4">
-                Open the coffee and tea example
-              </Link>{" "}
-              to see how results look.
-            </p>
-          ) : null}
-          {notice.candidates && notice.candidates.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {notice.candidates.map((candidate, index) => (
-                <button
-                  key={`${candidate.kind}-${candidate.value}`}
-                  type="button"
-                  onClick={() => pickCandidate(index)}
-                  className="rounded border border-exag-line bg-raised px-3 py-1 text-sm font-semibold"
-                >
-                  Try {candidate.kind.toUpperCase()}: {candidate.value}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {phase === "running" && lastRequest ? (
-        <ProgressView stages={stages} summary={summarizeRequest(lastRequest)} />
-      ) : (
-        <>
-          <InputForm form={form} onChange={setForm} onSubmit={submit} />
-          <p className="text-sm">
-            <span className="font-semibold">Try an example: </span>
-            <Link href="/examples/coffee" className="underline underline-offset-4">
-              Coffee and tea and living longer
-            </Link>
+    <>
+      <Masthead />
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 md:px-6 md:py-12">
+        <div className="max-w-3xl space-y-3">
+          <p className="label-mono text-ink">Record · New check</p>
+          <h1 className="text-5xl leading-[0.95] md:text-7xl">See where the headline outruns the science.</h1>
+          <p className="text-lg">
+            Paste a science news article. We find the study it cites and show, claim by claim, where the wording goes
+            beyond the evidence, with the exact quotes from both.
           </p>
-          <p className="text-sm text-muted">Uses Google&apos;s free Gemini API; only paste public content.</p>
-        </>
-      )}
-    </div>
+        </div>
+
+        {notice ? (
+          <div role="alert" data-testid="notice" className="border-2 border-red-ink bg-card p-4 text-red-ink">
+            <p className="font-semibold">{notice.message}</p>
+            {notice.showExample ? (
+              <p className="mt-1">
+                <Link href="/examples/coffee" className="underline underline-offset-4">
+                  Open the coffee and tea example
+                </Link>{" "}
+                to see how results look.
+              </p>
+            ) : null}
+            {notice.candidates && notice.candidates.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {notice.candidates.map((candidate, index) => (
+                  <button
+                    key={`${candidate.kind}-${candidate.value}`}
+                    type="button"
+                    onClick={() => pickCandidate(index)}
+                    className="label-mono border border-red-ink bg-card px-3 py-1 font-medium"
+                  >
+                    Try {candidate.kind.toUpperCase()}: {candidate.value}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {phase === "running" && lastRequest ? (
+          <div className="max-w-3xl">
+            <ProgressView stages={stages} summary={summarizeRequest(lastRequest)} />
+          </div>
+        ) : (
+          <div className="grid items-start gap-8 md:grid-cols-2">
+            <div className="space-y-4">
+              <InputForm form={form} onChange={setForm} onSubmit={submit} />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="label-mono text-ink">Try an example</span>
+                <Link
+                  href="/examples/coffee"
+                  className="label-mono border border-ink bg-card px-3 py-2 font-medium underline-offset-4 hover:underline"
+                >
+                  01 · Coffee and tea and living longer
+                </Link>
+              </div>
+              <p className="label-mono text-ink">Uses Google&apos;s free Gemini API; only paste public content.</p>
+            </div>
+            {preview ? (
+              <section aria-label="Example result card" className="space-y-3" data-testid="home-preview">
+                <p className="label-mono text-ink">What you get · a real result card</p>
+                <ClaimCard
+                  claim={preview.claim}
+                  flags={preview.flags}
+                  position={1}
+                  total={preview.total}
+                  variant="list"
+                />
+              </section>
+            ) : null}
+          </div>
+        )}
+      </main>
+      <Footer />
+    </>
   );
 }
