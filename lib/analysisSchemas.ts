@@ -156,6 +156,10 @@ export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;
 export const demoExampleSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]+$/),
   synthetic: z.boolean(),
+  label: z.string().optional(),
+  order: z.number().default(99),
+  articleTextPasted: z.boolean().default(false),
+  note: z.string().nullable().default(null),
   result: fullAnalysisSchema,
 });
 

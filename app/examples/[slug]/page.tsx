@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ExampleBanner } from "@/components/Sections";
+import { ExampleBanner, ExampleNote } from "@/components/Sections";
 import { ResultsView } from "@/components/ResultsView";
 import { listExampleSlugs, loadExample } from "@/lib/demo";
 
@@ -16,6 +16,11 @@ export default async function ExamplePage({ params }: { params: Promise<{ slug: 
   return (
     <>
       {example.synthetic ? <ExampleBanner /> : null}
+      {example.articleTextPasted ? (
+        <ExampleNote>
+          {example.note ?? "The article text was pasted because the site blocks automated fetching."}
+        </ExampleNote>
+      ) : null}
       <ResultsView result={example.result} />
     </>
   );

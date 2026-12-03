@@ -1,0 +1,305 @@
+{
+  "slug": "hothouse-earth",
+  "synthetic": false,
+  "label": "Hothouse Earth could soon be unavoidable",
+  "order": 2,
+  "articleTextPasted": false,
+  "note": null,
+  "result": {
+    "article": {
+      "title": "Hothouse Earth could soon be unavoidable",
+      "url": "https://physicsworld.com/a/hothouse-earth-could-soon-be-unavoidable/"
+    },
+    "paper": {
+      "title": "Trajectories of the Earth System in the Anthropocene.",
+      "doi": "10.1073/pnas.1810141115",
+      "pmid": "30082409",
+      "openAccess": true,
+      "field": "Environmental Science",
+      "year": 2018
+    },
+    "study": {
+      "design": "simulation_or_model",
+      "population": "organisms_or_systems",
+      "sampleSize": null,
+      "limitations": [
+        "Where such a threshold might be is uncertain, but it could be only decades ahead at a temperature rise of ∼2.0 °C above preindustrial, and thus, it could be within the range of the Paris Accord temperature targets.",
+        "Precisely where a potential planetary threshold might be is uncertain (, )."
+      ],
+      "evidence": [
+        {
+          "text": "Our initial analysis here needs to be underpinned by more in-depth, quantitative Earth System analysis and modeling studies to address three critical questions.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        {
+          "text": "In the future, the Earth System could potentially follow many trajectories (, ), often represented by the large range of global temperature rises simulated by climate models ().",
+          "source": "paper",
+          "section": "other"
+        },
+        {
+          "text": "We explore the risk that self-reinforcing feedbacks could push the Earth System toward a planetary threshold that, if crossed, could prevent stabilization of the climate at intermediate temperature rises and cause continued warming on a “Hothouse Earth” pathway even as human emissions are reduced.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        {
+          "text": "Where such a threshold might be is uncertain, but it could be only decades ahead at a temperature rise of ∼2.0 °C above preindustrial, and thus, it could be within the range of the Paris Accord temperature targets.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        {
+          "text": "Precisely where a potential planetary threshold might be is uncertain (, ).",
+          "source": "paper",
+          "section": "other"
+        }
+      ]
+    },
+    "claims": [
+      {
+        "id": "c1",
+        "articleSentence": {
+          "text": "Hothouse Earth could soon be unavoidable",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "Our analysis suggests that the Earth System may be approaching a planetary threshold that could lock in a continuing rapid pathway toward much hotter conditions—Hothouse Earth.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "could"
+          ],
+          "paper": [
+            "suggests",
+            "may",
+            "could"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c2",
+        "articleSentence": {
+          "text": "Human actions threaten to push the planet into a new state, called Hothouse Earth.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "We explore the risk that self-reinforcing feedbacks could push the Earth System toward a planetary threshold that, if crossed, could prevent stabilization of the climate at intermediate temperature rises and cause continued warming on a “Hothouse Earth” pathway even as human emissions are reduced.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [],
+          "paper": [
+            "could",
+            "prevent",
+            "cause",
+            "reduced"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c3",
+        "articleSentence": {
+          "text": "In such a world global average temperatures could stabilise at 4 °C or even 5 °C higher than they have been for most of human history.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "Crossing the threshold would lead to a much higher global average temperature than any interglacial in the past 1.2 million years and to sea levels significantly higher than at any time in the Holocene.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 3,
+        "label": "downplays",
+        "highlight": {
+          "article": [
+            "could"
+          ],
+          "paper": [
+            "lead to"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c4",
+        "articleSentence": {
+          "text": "Global sea levels, too, would rise, by 10 m, or even as much as 60 m, to drown all the world’s great coastal cities.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "Crossing the threshold would lead to a much higher global average temperature than any interglacial in the past 1.2 million years and to sea levels significantly higher than at any time in the Holocene.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 3,
+        "label": "downplays",
+        "highlight": {
+          "article": [],
+          "paper": [
+            "lead to"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c5",
+        "articleSentence": {
+          "text": "Even at the ambitious target temperature rise of no more than 2 °C by the end of the century – a target endorsed by 195 nations in Paris in 2015 – humans might already have triggered a cascade of feedbacks that would set the planet sliding to a point hotter than at any time in the last 10 million years.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "Where such a threshold might be is uncertain, but it could be only decades ahead at a temperature rise of ∼2.0 °C above preindustrial, and thus, it could be within the range of the Paris Accord temperature targets.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        "articleStrength": 2,
+        "paperStrength": 0,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "might",
+            "triggered"
+          ],
+          "paper": [
+            "might",
+            "could"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c6",
+        "articleSentence": {
+          "text": "Places on Earth will become uninhabitable if ‘Hothouse Earth’ becomes a reality,” says Johan Rockström of the Stockholm Resilience Centre.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "The impacts of a Hothouse Earth pathway on human societies would likely be massive, sometimes abrupt, and undoubtedly disruptive.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [],
+          "paper": [
+            "likely",
+            "undoubtedly"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c7",
+        "articleSentence": {
+          "text": "“The Earth system may be approaching a planetary threshold that could lock in a continuing rapid pathway toward much hotter conditions – Hothouse Earth.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "Our analysis suggests that the Earth System may be approaching a planetary threshold that could lock in a continuing rapid pathway toward much hotter conditions—Hothouse Earth.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "may",
+            "could"
+          ],
+          "paper": [
+            "suggests",
+            "may",
+            "could"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c8",
+        "articleSentence": {
+          "text": "This pathway would be propelled by strong, intrinsic, biogeophysical feedbacks difficult to influence by human actions, a pathway that could not be reversed, steered or substantially slowed.”",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "This pathway would be propelled by strong, intrinsic, biogeophysical feedbacks difficult to influence by human actions, a pathway that could not be reversed, steered, or substantially slowed.",
+          "source": "paper",
+          "section": "conclusion"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "could"
+          ],
+          "paper": [
+            "could"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      }
+    ],
+    "flags": [],
+    "calibratedHeadline": {
+      "text": "Analysis suggests Earth System may approach a planetary threshold toward a Hothouse Earth pathway",
+      "strength": 2,
+      "fallbackUsed": false
+    },
+    "meta": {
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "durationMs": 23969,
+      "droppedQuotes": 0,
+      "timingsMs": {
+        "ingestArticle": 663,
+        "resolvePaper": 15657,
+        "extractClaims": 1959,
+        "profileStudy": 1981,
+        "pairEvidence": 1444,
+        "rateStrength": 2238,
+        "detectDistortions": 1,
+        "calibrate": 1979
+      },
+      "requests": 7
+    },
+    "stageErrors": [],
+    "candidates": [
+      {
+        "kind": "doi",
+        "value": "10.1073/pnas.1810141115",
+        "source": "user"
+      }
+    ],
+    "chosenCandidate": {
+      "kind": "doi",
+      "value": "10.1073/pnas.1810141115",
+      "source": "user"
+    },
+    "fullTextStatus": "ok",
+    "textSource": "full_text",
+    "source": "europepmc"
+  }
+}

@@ -1,6 +1,10 @@
 {
   "slug": "coffee",
   "synthetic": true,
+  "label": "Coffee and tea and living longer",
+  "order": 3,
+  "articleTextPasted": false,
+  "note": null,
   "result": {
     "article": {
       "title": "Coffee and tea together slash your risk of dying early, huge study proves",

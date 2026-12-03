@@ -286,20 +286,38 @@ describe("noun cause is not highlighted in the coffee example", () => {
   });
 });
 
-describe("home preview label", () => {
+describe("home preview label and example tabs", () => {
   const compared = result.claims.filter((claim) => claim.label === "exaggerates")[0];
+  const examples = [
+    { slug: "hothouse-earth", label: "Hothouse Earth could soon be unavoidable", synthetic: false, order: 2 },
+    { slug: "coffee", label: "Coffee and tea and living longer", synthetic: true, order: 3 },
+  ];
 
-  it("calls a synthetic example synthetic and never real", () => {
-    const html = renderToStaticMarkup(<Analyzer preview={{ claim: compared, flags: [], total: 4, synthetic: true }} />);
+  it("labels a synthetic preview as synthetic and never calls it real", () => {
+    const html = renderToStaticMarkup(
+      <Analyzer preview={{ claim: compared, flags: [], total: 4, synthetic: true }} examples={examples} />,
+    );
     expect(html).toContain("Example result card · synthetic");
-    expect(html).toContain("Coffee and tea and living longer · synthetic");
     expect(html).not.toContain("real result card");
   });
 
-  it("does not say synthetic for a real example", () => {
-    const html = renderToStaticMarkup(<Analyzer preview={{ claim: compared, flags: [], total: 4, synthetic: false }} />);
+  it("does not say synthetic for a real preview and marks only the synthetic tab", () => {
+    const html = renderToStaticMarkup(
+      <Analyzer preview={{ claim: compared, flags: [], total: 4, synthetic: false }} examples={examples} />,
+    );
     expect(html).toContain("Example result card");
-    expect(html).not.toContain("synthetic");
+    expect(html).not.toContain("Example result card · synthetic");
+    expect(html).toContain("01 · Hothouse Earth could soon be unavoidable");
+    expect(html).not.toContain("Hothouse Earth could soon be unavoidable · synthetic");
+    expect(html).toContain("02 · Coffee and tea and living longer");
+    expect(html).toContain("Coffee and tea and living longer · synthetic");
+    expect(html.indexOf("Hothouse Earth could soon")).toBeLessThan(html.indexOf("Coffee and tea and living longer"));
+  });
+
+  it("links every example tab to its page", () => {
+    const html = renderToStaticMarkup(<Analyzer preview={null} examples={examples} />);
+    expect(html).toContain('href="/examples/hothouse-earth"');
+    expect(html).toContain('href="/examples/coffee"');
   });
 });
 

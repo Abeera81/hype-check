@@ -160,3 +160,11 @@ export function ExampleBanner() {
     </div>
   );
 }
+
+export function ExampleNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="note" data-testid="example-note" className="border-b border-ink bg-card-alt">
+      <p className="label-mono mx-auto max-w-6xl px-4 py-2 font-medium text-ink md:px-6">{children}</p>
+    </div>
+  );
+}

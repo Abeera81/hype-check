@@ -13,6 +13,7 @@ import { summarizeClaims } from "@/lib/ui/claims";
 import { createNdjsonParser } from "@/lib/ui/ndjson";
 import { classifyPaperField } from "@/lib/ui/paperField";
 import { applyStageEvent, initialStages, type StageState } from "@/lib/ui/stages";
+import type { ExampleSummary } from "@/lib/demo";
 import { ClaimCard } from "./ClaimCard";
 import { InputForm, type FormState } from "./InputForm";
 import { Masthead } from "./Masthead";
@@ -36,7 +37,13 @@ function summarizeRequest(request: AnalyzeRequest): string {
 
 export type PreviewCard = { claim: AnalysisClaim; flags: ExtendedFlag[]; total: number; synthetic: boolean };
 
-export function Analyzer({ preview }: { preview?: PreviewCard | null }) {
+export function Analyzer({
+  preview,
+  examples = [],
+}: {
+  preview?: PreviewCard | null;
+  examples?: ExampleSummary[];
+}) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [phase, setPhase] = useState<"input" | "running" | "results">("input");
   const [stages, setStages] = useState<StageState>(initialStages);
@@ -208,8 +215,8 @@ export function Analyzer({ preview }: { preview?: PreviewCard | null }) {
             <p className="font-semibold">{notice.message}</p>
             {notice.showExample ? (
               <p className="mt-1">
-                <Link href="/examples/coffee" className="underline underline-offset-4">
-                  Open the coffee and tea example
+                <Link href={`/examples/${examples[0]?.slug ?? "coffee"}`} className="underline underline-offset-4">
+                  Open an example
                 </Link>{" "}
                 to see how results look.
               </p>
@@ -241,12 +248,16 @@ export function Analyzer({ preview }: { preview?: PreviewCard | null }) {
               <InputForm form={form} onChange={setForm} onSubmit={submit} />
               <div className="flex flex-wrap items-center gap-2">
                 <span className="label-mono text-ink">Try an example</span>
-                <Link
-                  href="/examples/coffee"
-                  className="label-mono border border-ink bg-card px-3 py-2 font-medium underline-offset-4 hover:underline"
-                >
-                  01 · Coffee and tea and living longer{preview?.synthetic ? " · synthetic" : ""}
-                </Link>
+                {examples.map((example, index) => (
+                  <Link
+                    key={example.slug}
+                    href={`/examples/${example.slug}`}
+                    className="label-mono border border-ink bg-card px-3 py-2 font-medium underline-offset-4 hover:underline"
+                  >
+                    {String(index + 1).padStart(2, "0")} · {example.label}
+                    {example.synthetic ? " · synthetic" : ""}
+                  </Link>
+                ))}
               </div>
               <p className="label-mono text-ink">Uses Google&apos;s free Gemini API; only paste public content.</p>
             </div>

@@ -55,9 +55,13 @@ for (const viewport of viewports) {
       await expect(page.getByText("One headline. One study. Every claim checked.")).toBeVisible();
       await expect(page.getByRole("img", { name: "Evidence, not verdicts" })).toBeVisible();
       await expect(page.getByTestId("home-preview")).toBeVisible();
-      await expect(page.getByTestId("home-preview")).toContainText("Example result card · synthetic");
+      await expect(page.getByTestId("home-preview")).toContainText("Example result card");
+      await expect(page.getByTestId("home-preview")).not.toContainText("synthetic");
       await expect(page.getByTestId("home-preview")).not.toContainText("real result card");
-      await expect(page.getByRole("link", { name: /Coffee and tea.*synthetic/ })).toBeVisible();
+      const tabs = page.getByRole("link", { name: /^0[0-9] · / });
+      await expect(tabs.first()).toContainText("Hothouse Earth could soon be unavoidable");
+      await expect(tabs.last()).toContainText("Coffee and tea and living longer · synthetic");
+      await expect(tabs.first()).not.toContainText("synthetic");
       await expect(page.getByTestId("home-preview").getByTestId("claim-card")).toBeVisible();
       await expect(page.getByText("Paste a science news article.", { exact: false })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Article link" })).toHaveAttribute("aria-selected", "true");
@@ -154,9 +158,9 @@ for (const viewport of viewports) {
       await page.getByLabel("Link to the news article").fill("https://example.com/story");
       await page.getByRole("button", { name: "Analyze" }).click();
       await expect(page.getByTestId("notice")).toContainText("quota is used up");
-      await expect(page.getByTestId("notice").getByRole("link", { name: /coffee and tea example/i })).toHaveAttribute(
+      await expect(page.getByTestId("notice").getByRole("link", { name: /open an example/i })).toHaveAttribute(
         "href",
-        /\/examples\/coffee/,
+        "/examples/hothouse-earth",
       );
     });
 
@@ -248,6 +252,30 @@ for (const viewport of viewports) {
       await expect(deck.getByRole("button", { name: "Next claim" })).toHaveCount(0);
       await deck.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${SCREENS}/list-${viewport.name}.png`, fullPage: false });
+    });
+
+    test("the real Hothouse Earth example renders with no banner and no API call", async ({ page }) => {
+      const apiCalls: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().includes("/api/")) apiCalls.push(request.url());
+      });
+      await page.goto("/examples/hothouse-earth");
+      await expect(page.getByTestId("synthetic-banner")).toHaveCount(0);
+      await expect(page.getByTestId("example-note")).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Hothouse Earth could soon be unavoidable");
+      await expect(page.getByRole("link", { name: /Trajectories of the Earth System/ })).toHaveAttribute(
+        "href",
+        "https://doi.org/10.1073/pnas.1810141115",
+      );
+      await expect(page.getByText("Source: Europe PMC")).toBeVisible();
+      await expect(page.getByText("Field: Environmental Science, 2018")).toBeVisible();
+      await expect(page.getByTestId("study-metadata")).toContainText("Simulation or model");
+      await expect(page.getByTestId("masthead-quote")).toContainText("Hothouse Earth could soon be unavoidable");
+      await expect(page.getByTestId("masthead-quote")).toContainText("Original headline");
+      expect(await page.getByTestId("claim-card").count()).toBe(8);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(apiCalls).toEqual([]);
+      await page.screenshot({ path: `${SCREENS}/example-hothouse-${viewport.name}.png`, fullPage: true });
     });
 
     test("reduced motion starts in the all-claims list", async ({ page }) => {
