@@ -37,7 +37,7 @@ describe("highlightSegments", () => {
   });
 
   it("does not mark a word that is part of a hyphenated compound", () => {
-    const segments = highlightSegments("All-cause mortality and cause-specific deaths, but a cause.", ["cause"]);
+    const segments = highlightSegments("All-cause mortality and cause-specific deaths, but it will cause harm.", ["cause"]);
     expect(segments.filter((segment) => segment.marked)).toHaveLength(1);
   });
 
@@ -198,5 +198,50 @@ describe("mergeFlags", () => {
     ]);
     expect(mergeFlags([flag("dropped_hedge")]).map((entry) => entry.title)).toEqual(["Caution dropped"]);
     expect(mergeFlags([])).toEqual([]);
+  });
+});
+
+describe("cause highlighting", () => {
+  const marked = (text: string, words: string[]) =>
+    highlightSegments(text, words)
+      .filter((segment) => segment.marked)
+      .map((segment) => segment.text);
+
+  it("does not mark cause as a noun after other, all or any", () => {
+    expect(marked("far less likely to die from heart disease, lung disease and other causes.", ["causes"])).toEqual([]);
+    expect(marked("lower risk of dying from any cause than people who drank neither", ["cause"])).toEqual([]);
+    expect(marked("It reduced deaths from all causes.", ["causes"])).toEqual([]);
+  });
+
+  it("does not mark all-cause or cause-specific compounds", () => {
+    expect(marked("inversely associated with all-cause and cause-specific mortality", ["cause"])).toEqual([]);
+    expect(marked("all-cause mortality", ["cause"])).toEqual([]);
+  });
+
+  it("does not mark the noun in causes of death or the cause of", () => {
+    expect(marked("Heart disease is among the leading causes of death.", ["causes"])).toEqual([]);
+    expect(marked("Causes of death were recorded.", ["Causes"])).toEqual([]);
+    expect(marked("The cause of the illness is unknown.", ["cause"])).toEqual([]);
+    expect(marked("Researchers studied the main cause.", ["cause"])).toEqual([]);
+    expect(marked("There are two causes.", ["causes"])).toEqual([]);
+  });
+
+  it("still marks real causal wording", () => {
+    expect(marked("Coffee causes early death.", ["causes"])).toEqual(["causes"]);
+    expect(marked("X causes Y", ["causes"])).toEqual(["causes"]);
+    expect(marked("Smoking Causes Cancer", ["Causes"])).toEqual(["Causes"]);
+    expect(marked("Too little sleep may cause weight gain.", ["may", "cause"])).toEqual(["may", "cause"]);
+    expect(marked("This also causes headaches, which cause stress.", ["causes", "cause"])).toEqual(["causes", "cause"]);
+    expect(marked("What causes it? Coffee can cause jitters.", ["causes", "cause"])).toEqual(["causes", "cause"]);
+  });
+
+  it("marks only the verb when a sentence has both uses", () => {
+    expect(marked("Coffee causes early death, but other causes exist.", ["causes"])).toEqual(["causes"]);
+    const segments = highlightSegments("Coffee causes early death, but other causes exist.", ["causes"]);
+    expect(segments.map((segment) => segment.text).join("")).toBe("Coffee causes early death, but other causes exist.");
+  });
+
+  it("keeps marking other strength words in the same sentence", () => {
+    expect(marked("Far less likely to die from other causes.", ["likely", "causes"])).toEqual(["likely"]);
   });
 });

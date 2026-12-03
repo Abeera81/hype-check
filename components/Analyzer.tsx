@@ -34,7 +34,7 @@ function summarizeRequest(request: AnalyzeRequest): string {
   return `pasted article text (${length.toLocaleString("en-US")} characters)`;
 }
 
-export type PreviewCard = { claim: AnalysisClaim; flags: ExtendedFlag[]; total: number };
+export type PreviewCard = { claim: AnalysisClaim; flags: ExtendedFlag[]; total: number; synthetic: boolean };
 
 export function Analyzer({ preview }: { preview?: PreviewCard | null }) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -245,14 +245,14 @@ export function Analyzer({ preview }: { preview?: PreviewCard | null }) {
                   href="/examples/coffee"
                   className="label-mono border border-ink bg-card px-3 py-2 font-medium underline-offset-4 hover:underline"
                 >
-                  01 · Coffee and tea and living longer
+                  01 · Coffee and tea and living longer{preview?.synthetic ? " · synthetic" : ""}
                 </Link>
               </div>
               <p className="label-mono text-ink">Uses Google&apos;s free Gemini API; only paste public content.</p>
             </div>
             {preview ? (
               <section aria-label="Example result card" className="space-y-3" data-testid="home-preview">
-                <p className="label-mono text-ink">What you get · a real result card</p>
+                <p className="label-mono text-ink">{preview.synthetic ? "Example result card · synthetic" : "Example result card"}</p>
                 <ClaimCard
                   claim={preview.claim}
                   flags={preview.flags}

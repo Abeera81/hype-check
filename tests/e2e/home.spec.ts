@@ -55,6 +55,9 @@ for (const viewport of viewports) {
       await expect(page.getByText("One headline. One study. Every claim checked.")).toBeVisible();
       await expect(page.getByRole("img", { name: "Evidence, not verdicts" })).toBeVisible();
       await expect(page.getByTestId("home-preview")).toBeVisible();
+      await expect(page.getByTestId("home-preview")).toContainText("Example result card · synthetic");
+      await expect(page.getByTestId("home-preview")).not.toContainText("real result card");
+      await expect(page.getByRole("link", { name: /Coffee and tea.*synthetic/ })).toBeVisible();
       await expect(page.getByTestId("home-preview").getByTestId("claim-card")).toBeVisible();
       await expect(page.getByText("Paste a science news article.", { exact: false })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Article link" })).toHaveAttribute("aria-selected", "true");

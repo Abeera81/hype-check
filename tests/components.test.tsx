@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { demoExampleSchema, type FullAnalysis } from "@/lib/analysisSchemas";
+import { Analyzer } from "@/components/Analyzer";
 import { HypeGapMeter, describeMeter } from "@/components/HypeGapMeter";
 import { LabelPill } from "@/components/LabelPill";
 import { ProgressView } from "@/components/ProgressView";
@@ -266,5 +267,38 @@ describe("archive-record redesign", () => {
     expect(html).toContain("Free-tier inputs may be used by Google");
     expect(html).toContain(">01<");
     expect(html).toContain(">04<");
+  });
+});
+
+describe("noun cause is not highlighted in the coffee example", () => {
+  const html = renderToStaticMarkup(<ResultsView result={result} />);
+
+  it("keeps likely marked but leaves causes in other causes plain", () => {
+    expect(html).toContain('<mark class="hl-article">likely</mark>');
+    expect(html).toContain("and other causes.");
+    expect(html).not.toContain('>causes</mark>');
+    expect(html).not.toContain('>cause</mark>');
+  });
+
+  it("still marks protects and cut as causal wording in the article column", () => {
+    expect(html).toContain('<mark class="hl-article">protects</mark>');
+    expect(html).toContain('<mark class="hl-article">cut</mark>');
+  });
+});
+
+describe("home preview label", () => {
+  const compared = result.claims.filter((claim) => claim.label === "exaggerates")[0];
+
+  it("calls a synthetic example synthetic and never real", () => {
+    const html = renderToStaticMarkup(<Analyzer preview={{ claim: compared, flags: [], total: 4, synthetic: true }} />);
+    expect(html).toContain("Example result card · synthetic");
+    expect(html).toContain("Coffee and tea and living longer · synthetic");
+    expect(html).not.toContain("real result card");
+  });
+
+  it("does not say synthetic for a real example", () => {
+    const html = renderToStaticMarkup(<Analyzer preview={{ claim: compared, flags: [], total: 4, synthetic: false }} />);
+    expect(html).toContain("Example result card");
+    expect(html).not.toContain("synthetic");
   });
 });

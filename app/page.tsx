@@ -8,7 +8,7 @@ function buildPreview(): PreviewCard | null {
   const compared = groupClaims(example.result.claims).compared;
   const claim = compared[0];
   if (!claim) return null;
-  return { claim, flags: claimsForFlag(example.result, claim.id), total: compared.length };
+  return { claim, flags: claimsForFlag(example.result, claim.id), total: compared.length, synthetic: example.synthetic };
 }
 
 export default function Home() {
