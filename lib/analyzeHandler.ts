@@ -7,14 +7,22 @@ import {
 } from "@/lib/analysisSchemas";
 import { mapAnalysisError } from "@/lib/analyzeErrors";
 import { runAnalysis, type ProgressEvent } from "@/lib/pipeline/runAnalysis";
-import { clientKey, createRateLimiter, type RateLimiter } from "@/lib/rateLimit";
+import {
+  clientKey,
+  createConcurrencyGate,
+  createRateLimiter,
+  type ConcurrencyGate,
+  type RateLimiter,
+} from "@/lib/rateLimit";
 
 export type AnalyzeHandlerDeps = {
   run?: (input: AnalyzeRequest, onProgress?: (event: ProgressEvent) => void) => Promise<FullAnalysis>;
   limiter?: RateLimiter;
+  gate?: ConcurrencyGate;
 };
 
 const sharedLimiter = createRateLimiter();
+const sharedGate = createConcurrencyGate();
 
 function json(status: number, payload: unknown, headers: Record<string, string> = {}): Response {
   return Response.json(payload, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -71,7 +79,14 @@ export async function handleAnalyze(
     ((request: AnalyzeRequest, onProgress?: (event: ProgressEvent) => void) =>
       runAnalysis(request, { onProgress }));
 
-  if (stream) return streamAnalysis(input, run);
+  const release = (deps.gate ?? sharedGate).tryAcquire();
+  if (!release) {
+    return failure(503, "busy", "The service is busy with other analyses. Try again in a moment.", {
+      "Retry-After": "5",
+    });
+  }
+
+  if (stream) return streamAnalysis(input, run, release);
 
   try {
     const result = await run(input);
@@ -82,6 +97,8 @@ export async function handleAnalyze(
       `analyze failed: ${error instanceof Error ? error.name : "unknown"} -> ${mapped.body.error.code}`,
     );
     return json(mapped.status, mapped.body);
+  } finally {
+    release();
   }
 }
 
@@ -90,6 +107,7 @@ const encoder = new TextEncoder();
 function streamAnalysis(
   input: AnalyzeRequest,
   run: NonNullable<AnalyzeHandlerDeps["run"]>,
+  release: () => void,
 ): Response {
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -110,6 +128,7 @@ function streamAnalysis(
         send({ type: "error", ...mapped.body.error });
       } finally {
         closed = true;
+        release();
         controller.close();
       }
     },

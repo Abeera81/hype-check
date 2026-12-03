@@ -1,6 +1,6 @@
 # Benchmark results
 
-Generated 2026-12-02 by `npm run eval:results` from `eval/runs/*.jsonl`.
+Generated 2026-12-03 by `npm run eval:results` from `eval/runs/*.jsonl`.
 
 Benchmark: copenlu/scientific-exaggeration-detection (GPL-3.0). The data is never committed; this file holds aggregates only. The benchmark label `same` is reported as `matches`.
 
@@ -307,6 +307,8 @@ fcddd6999e855425  scripts/run-eval.ts
 ```
 
 **Held-out result (2026-11-30).** The single test run (563 rows, 115 requests, no quota errors, no missing labels) gave Hype Check 64.1% accuracy and 0.583 macro-F1, against 57.2% / 0.363 for zero-shot and 61.3% / 0.253 for the majority class. The v2 numbers on the tuning set were 73.0% / 0.663, so the development numbers overstated held-out performance by about 9 points of accuracy and 0.08 macro-F1. The file hashes above were recomputed after the run and were identical. Re-check them at commit `7c1400a` or later with `npx tsx scripts/freeze-hashes.ts`.
+
+**Known limitation observed in live use (2026-12-03).** On a first full run through the app (a science news article about a Hothouse Earth paper and the PNAS perspective it reports on), the single claim labeled as overstating was a hedged article sentence ("humans might already have triggered a cascade of feedbacks...", rated 2) that the pairing step matched to a paper sentence about how uncertain the threshold is ("where such a threshold might be is uncertain, but it could be only decades ahead...", rated 0). Both sentences are hedged, so the 2-versus-0 gap comes from the pairing choice and one rating of an uncertainty sentence, not from a real difference in strength. The method was not changed: this is a pairing and rating limitation of the kind the held-out numbers already imply, and the rubric, prompts and comparison code are frozen. The only mitigation is in the display layer: the masthead quote skips an overstated claim whose paper sentence was rated 0.
 
 ## Limitations
 

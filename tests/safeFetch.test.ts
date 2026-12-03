@@ -51,6 +51,8 @@ describe("isBlockedAddress", () => {
     "64:ff9b::a00:1",
     "2002:7f00:1::",
     "2001:db8::1",
+    "::ffff:0:7f00:1",
+    "::ffff:0:8.8.8.8",
     "not-an-ip",
   ])("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);

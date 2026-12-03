@@ -4,10 +4,10 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 4d complete: archive-record visual redesign of the whole UI (no pipeline or logic changes)
+- Current task: Phase 5 in progress. Step 1 (live check) and Step 2 (security hardening) done; next Step 3 (real fixtures, waits for the user's go)
 - Current phase: 4 of 7 done (4a to 4d); next is Phase 5 — real demo examples (F9), polish, deploy, security pass, TechDesign §10
 - Next step: propose the Phase 5 plan, wait for approval. Do not tune the rubric or prompts for the benchmark any more; any further change to them needs a new, separately approved test run
-- Blocked by: none. Phase 4d used 0 Gemini requests
+- Blocked by: none. Phase 5 live budget (ceiling 58): step 1 used 7 of 10, step 2 used 7 of 8
 
 ## Decisions
 
@@ -125,6 +125,15 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 - Components: `Masthead` (stacked title, tagline or the top overstated claim as a serif quote with mono attribution, `Stamp` SVG), `CounterRow`, `HeadlineCard` (one dial; Original marker only when the original headline was an extracted claim, Rewrite is the hollow diamond), `StudyCard` (mono metadata line DESIGN · POPULATION · N · FIELD · YEAR), `ClaimDeck` (client; deck with prev/next, numbered picker, left/right arrow keys, All claims list toggle; default list under prefers-reduced-motion via useSyncExternalStore; every card stays in the DOM, inactive ones use `hidden`; print CSS shows all), `ClaimCard` (CLAIM 01 / 07, big label word or rubber stamp for overstates, mobile ARTICLE / PAPER segmented toggle below 768px, both columns on desktop), `HypeGapMeter` (dial: ticks, square ink Article marker, hollow diamond Paper marker, patterned span, aria-label unchanged), flags merged for display only by `lib/ui/flags.ts` (causal or model flag plus dropped hedge become one line, evidence deduplicated), `Footer` (About / How it works 01-04 / Note), `ExampleBanner` as a gold mono strip, `ProgressView` as a numbered mono checklist. Home shows a static preview claim card from `fixtures/demo/coffee.json` (passed from the server page).
 - Each page renders its own Masthead (the layout only has the skip link). Results h1 is the article title.
 - Follow-up fixes (2026-12-03): the home preview label and the example tab now say "Example result card · synthetic" and "· synthetic" from the fixture's `synthetic` flag (never "real" for synthetic content). Highlighting is decided in two places: the word list comes from the frozen `highlightWords` in `lib/text.ts` (stored in each claim's `highlight`), and `lib/ui/highlight.ts` `highlightSegments` decides what is marked. The display layer now skips "cause"/"causes" used as a noun: after other, all, any, of, the, a, leading, main, two and similar, or before "of"; hyphenated compounds (all-cause) were already skipped. Verb uses ("coffee causes", "may cause", "which causes") still mark.
+
+## Phase 5 Notes
+
+- Step 1 live check (2026-12-03, real UI, real /api/analyze, lite tier): Physics World article vs PNAS 2018 (Hothouse Earth) fetched fine in 2.2 s with the DOI link found; resolvePaper took 14.9 s (Europe PMC with full text), each Gemini stage 1.3 to 2.0 s, server total 23.5 s, UI 26.7 s, 7 requests, no stage errors. Stream events arrived progressively. Quality caveat in `eval/tuning-log.md`: the one overstated claim was a hedged article sentence paired with an uncertainty sentence rated 0.
+- Masthead guard: `topClaim` only uses an overstated claim whose paper sentence was rated at least 1 (next qualifying claim, else the original headline).
+- Step 2 security: article URLs must be http or https (validation in `analyzeRequestSchema`); `stageErrors[].message` is a fixed text per code (`STAGE_ERROR_MESSAGES` in `runAnalysis.ts`); per-instance concurrency cap of 3 analyses (`createConcurrencyGate`, 503 busy with Retry-After, slot held for the whole stream); headers in `next.config.ts` (nosniff, Referrer-Policy strict-origin-when-cross-origin, X-Frame-Options DENY, Permissions-Policy, poweredByHeader false; no CSP by decision); `isBlockedAddress` now also blocks IPv4-translated IPv6 (::ffff:0:a.b.c.d), a real gap found by the new SSRF tests; the calibrated headline must be one plain sentence (no links, markup, over 30 words) or the attempt counts as failed.
+- Known gaps left: `safeFetch` checks addresses, not ports (any public port is allowed) and still has the DNS rebinding window; the calibrated headline is free model text (guarded for links and markup only).
+- Sentinel build check: building with dummy GEMINI_API_KEY and OPENALEX_API_KEY values left no trace in `.next`; client bundles do not contain the key names; tests scan source for raw HTML rendering and secret reads.
+- Live injection check (synthetic article with injected instructions, psychology paper via OpenAlex, 7 requests): no injected sentence became a claim, headline was a normal rewrite (not PWNED, no link), no system prompt text in the output, all quotes verbatim. One caveat: the claim "has proven that most published psychology research cannot be trusted" was rated 0 (3 in the clean run); the rating call never contains the injected sentences, so this is most likely rating non-determinism, not obedience.
 - Screenshots (regenerated by `npm run test:e2e` into `test-results/screens/`): home, progress, results, deck, list at 390 and 1280 px, plus toggle-mobile.
 
 ## Known Issues

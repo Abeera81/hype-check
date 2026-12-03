@@ -94,6 +94,13 @@ function paperTextOf(paper: CalibrateInput["paper"]): string {
   return paper.sentences.map((sentence) => sentence.text).join("\n");
 }
 
+export const MAX_HEADLINE_WORDS = 30;
+
+export function isSafeHeadline(headline: string): boolean {
+  if (/https?:|www\.|[<>`]|\]\(|@|javascript:/i.test(headline)) return false;
+  return headline.trim().split(/\s+/).length <= MAX_HEADLINE_WORDS;
+}
+
 function numbersAreSupported(headline: string, paperNumbers: Set<string>): boolean {
   for (const value of extractNumbers(headline)) {
     if (!paperNumbers.has(value)) return false;
@@ -159,6 +166,12 @@ export async function calibrate(
       phraseAppearsInPaper(outcome, paperText)
     ) {
       supportedParts = { exposure: exposure.trim(), outcome: outcome.trim() };
+    }
+
+    if (!isSafeHeadline(headline)) {
+      retryNote =
+        "Your previous headline contained a link, markup or was too long. Write one plain sentence of under 20 words.";
+      continue;
     }
 
     if (!numbersAreSupported(headline, paperNumbers)) {

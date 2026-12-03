@@ -105,9 +105,24 @@ export const fullAnalysisSchema = analysisResultSchema.extend({
   }),
 });
 
+export function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
 export const analyzeRequestSchema = z
   .object({
-    articleUrl: z.string().trim().min(1).max(2048).optional(),
+    articleUrl: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2048)
+      .refine(isHttpUrl, { message: "articleUrl must be an http or https link" })
+      .optional(),
     articleText: z.string().max(MAX_ARTICLE_INPUT_CHARS).optional(),
     paperId: z.string().trim().min(1).max(300).optional(),
     paperText: z.string().max(MAX_PAPER_INPUT_CHARS).optional(),

@@ -291,6 +291,22 @@ test.describe("wide screens", () => {
   });
 });
 
+test("responses carry the security headers and hide the framework", async ({ request }) => {
+  for (const url of ["/", "/examples/coffee"]) {
+    const response = await request.get(url);
+    const headers = response.headers();
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(headers["permissions-policy"]).toContain("camera=()");
+    expect(headers["x-powered-by"]).toBeUndefined();
+  }
+  const api = await request.post("/api/analyze", { data: { articleUrl: "javascript:alert(1)" } });
+  expect(api.status()).toBe(400);
+  expect(api.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(api.headers()["cache-control"]).toBe("no-store");
+});
+
 test("unknown example slugs return 404", async ({ page }) => {
   const response = await page.goto("/examples/does-not-exist");
   expect(response?.status()).toBe(404);

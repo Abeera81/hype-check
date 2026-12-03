@@ -245,3 +245,31 @@ describe("cause highlighting", () => {
     expect(marked("Far less likely to die from other causes.", ["likely", "causes"])).toEqual(["likely"]);
   });
 });
+
+describe("masthead quote guard", () => {
+  it("uses the most overstated claim when its paper sentence was rated at least 1", () => {
+    const claims = [claim("c1", "exaggerates", 3, 1), claim("c2", "exaggerates", 2, 1)];
+    expect(topClaim(claims)?.id).toBe("c1");
+  });
+
+  it("skips a most-overstated claim whose paper sentence was rated 0 and uses the next one", () => {
+    const claims = [
+      claim("c1", "exaggerates", 3, 0),
+      claim("c2", "exaggerates", 3, 0),
+      claim("c3", "exaggerates", 2, 1),
+      claim("c4", "matches", 1, 1),
+    ];
+    expect(topClaim(claims)?.id).toBe("c3");
+  });
+
+  it("keeps the biggest-gap order among the claims that qualify", () => {
+    const claims = [claim("c1", "exaggerates", 2, 1), claim("c2", "exaggerates", 3, 1), claim("c3", "exaggerates", 3, 0)];
+    expect(topClaim(claims)?.id).toBe("c2");
+  });
+
+  it("returns null when no overstated claim qualifies", () => {
+    expect(topClaim([claim("c1", "exaggerates", 3, 0), claim("c2", "matches", 1, 1)])).toBeNull();
+    expect(topClaim([claim("c1", "exaggerates", 2, null as unknown as number)])).toBeNull();
+    expect(topClaim([claim("c1", "downplays", 0, 2), claim("c2", "advice", null, null)])).toBeNull();
+  });
+});

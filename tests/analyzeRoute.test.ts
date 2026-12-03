@@ -5,7 +5,7 @@ import { handleAnalyze } from "@/lib/analyzeHandler";
 import { GeminiError } from "@/lib/gemini";
 import { IngestError } from "@/lib/pipeline/ingestArticle";
 import { ResolvePaperError } from "@/lib/pipeline/resolvePaper";
-import { clientKey, createRateLimiter } from "@/lib/rateLimit";
+import { clientKey, createConcurrencyGate, createRateLimiter } from "@/lib/rateLimit";
 import { MAX_REQUEST_BODY_BYTES } from "@/lib/analysisSchemas";
 import * as route from "@/app/api/analyze/route";
 
@@ -41,6 +41,13 @@ describe("input validation", () => {
     expect(run).toHaveBeenCalledWith({ articleUrl: "https://example.com/story" });
   });
 
+  it("accepts http and https links, including ports and query strings", async () => {
+    for (const articleUrl of ["http://example.com/a", "https://example.com:8443/a?b=1#c"]) {
+      const { response } = await call({ articleUrl });
+      expect(response.status).toBe(200);
+    }
+  });
+
   it("accepts article text with a paper id and candidate index", async () => {
     const { response, run } = await call({ articleText: "Some text", paperId: "10.1/x", candidateIndex: 1 });
     expect(response.status).toBe(200);
@@ -57,6 +64,12 @@ describe("input validation", () => {
     ["article text over 60000 chars", { articleText: "a".repeat(60001) }],
     ["paper text over 200000 chars", { articleText: "x", paperText: "a".repeat(200001) }],
     ["non-string url", { articleUrl: 5 }],
+    ["javascript url", { articleUrl: "javascript:alert(1)" }],
+    ["data url", { articleUrl: "data:text/html,<b>x</b>" }],
+    ["file url", { articleUrl: "file:///etc/passwd" }],
+    ["ftp url", { articleUrl: "ftp://example.com/a" }],
+    ["scheme-less text", { articleUrl: "example.com/story" }],
+    ["url with spaces", { articleUrl: "not a url" }],
   ])("rejects %s with 400 and does not run the pipeline", async (_name, body) => {
     const { response, json, run } = await call(body);
     expect(response.status).toBe(400);
@@ -176,5 +189,79 @@ describe("error mapping", () => {
     const logged = JSON.stringify(spy.mock.calls);
     expect(logged).not.toContain("SECRET");
     spy.mockRestore();
+  });
+});
+
+describe("concurrency cap", () => {
+  it("rejects with 503 busy when the cap is reached and frees the slot afterwards", async () => {
+    const gate = createConcurrencyGate(2);
+    const limiter = createRateLimiter({ limit: 100 });
+    const finishers: Array<() => void> = [];
+    const slow = vi.fn(
+      () =>
+        new Promise<FullAnalysis>((resolve) => {
+          finishers.push(() => resolve(ok));
+        }),
+    );
+    const first = handleAnalyze(post({ articleText: "x" }), { run: slow, limiter, gate });
+    const second = handleAnalyze(post({ articleText: "x" }), { run: slow, limiter, gate });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(gate.active()).toBe(2);
+
+    const blocked = await handleAnalyze(post({ articleText: "x" }), { run: slow, limiter, gate });
+    expect(blocked.status).toBe(503);
+    expect(blocked.headers.get("Retry-After")).toBe("5");
+    expect((await blocked.json()).error.code).toBe("busy");
+    expect(slow).toHaveBeenCalledTimes(2);
+
+    for (const finish of finishers) finish();
+    await Promise.all([first, second]);
+    expect(gate.active()).toBe(0);
+    const after = await handleAnalyze(post({ articleText: "x" }), { run: async () => ok, limiter, gate });
+    expect(after.status).toBe(200);
+  });
+
+  it("frees the slot when the analysis throws", async () => {
+    const gate = createConcurrencyGate(1);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const limiter = createRateLimiter({ limit: 100 });
+    const failing = await handleAnalyze(post({ articleText: "x" }), {
+      run: async () => {
+        throw new Error("boom");
+      },
+      limiter,
+      gate,
+    });
+    expect(failing.status).toBe(500);
+    expect(gate.active()).toBe(0);
+    spy.mockRestore();
+  });
+
+  it("holds the slot for the whole stream and frees it when the stream ends", async () => {
+    const gate = createConcurrencyGate(1);
+    const limiter = createRateLimiter({ limit: 100 });
+    let finish: () => void = () => undefined;
+    const run = () =>
+      new Promise<FullAnalysis>((resolve) => {
+        finish = () => resolve(ok);
+      });
+    const response = await handleAnalyze(post({ articleText: "x", stream: true }), { run, limiter, gate });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(gate.active()).toBe(1);
+    const second = await handleAnalyze(post({ articleText: "x" }), { run: async () => ok, limiter, gate });
+    expect(second.status).toBe(503);
+    finish();
+    await response.text();
+    expect(gate.active()).toBe(0);
+  });
+
+  it("releases only once and never goes negative", () => {
+    const gate = createConcurrencyGate(1);
+    const release = gate.tryAcquire();
+    expect(release).not.toBeNull();
+    release?.();
+    release?.();
+    expect(gate.active()).toBe(0);
+    expect(gate.tryAcquire()).not.toBeNull();
   });
 });

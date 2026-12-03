@@ -95,7 +95,14 @@ export function countClaims(claims: AnalysisClaim[]): CounterBox[] {
   return boxes.filter((box) => box.count > 0);
 }
 
+export const MIN_QUOTE_PAPER_STRENGTH = 1;
+
 export function topClaim(claims: AnalysisClaim[]): AnalysisClaim | null {
-  const grouped = groupClaims(claims).compared;
-  return grouped.length > 0 && grouped[0].label === "exaggerates" ? grouped[0] : null;
+  const qualifying = groupClaims(claims).compared.find(
+    (claim) =>
+      claim.label === "exaggerates" &&
+      claim.paperStrength !== null &&
+      claim.paperStrength >= MIN_QUOTE_PAPER_STRENGTH,
+  );
+  return qualifying ?? null;
 }

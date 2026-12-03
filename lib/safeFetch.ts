@@ -117,6 +117,7 @@ function isBlockedIPv6(groups: number[]): boolean {
   const leadingZeros = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0;
   if (leadingZeros && g5 === 0 && g6 === 0 && (g7 === 0 || g7 === 1)) return true;
   if (leadingZeros && g5 === 0xffff) return isBlockedIPv4(octetsFromGroups(g6, g7));
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0) return true;
   if (leadingZeros && g5 === 0) return isBlockedIPv4(octetsFromGroups(g6, g7));
   if (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
     return isBlockedIPv4(octetsFromGroups(g6, g7));

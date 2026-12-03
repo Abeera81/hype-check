@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fullAnalysisSchema } from "@/lib/analysisSchemas";
-import { runAnalysis } from "@/lib/pipeline/runAnalysis";
+import { runAnalysis, STAGE_ERROR_MESSAGES } from "@/lib/pipeline/runAnalysis";
 import { clearResolvedPaperCache } from "@/lib/pipeline/resolvePaper";
 import {
   COFFEE_DOI,
@@ -223,5 +223,38 @@ describe("runAnalysis partial results", () => {
     await expect(
       run({ articleText: coffeeArticleBody, candidateIndex: 3 }),
     ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("stage error messages", () => {
+  it("replaces internal error text with a fixed message per code", async () => {
+    const leaky = "SECRET internal detail https://internal.example/x?key=abc123";
+    const { run } = setup(
+      coffeeGemini({
+        claims: () => {
+          throw apiError(400, leaky);
+        },
+      }),
+    );
+    const result = await run();
+    const entry = result.stageErrors.find((error) => error.stage === "extractClaims");
+    expect(entry).toBeDefined();
+    expect(Object.values(STAGE_ERROR_MESSAGES)).toContain(entry?.message);
+    expect(JSON.stringify(result.stageErrors)).not.toContain("SECRET");
+    expect(JSON.stringify(result.stageErrors)).not.toContain("abc123");
+  });
+
+  it("uses the fixed message of the matching code for invalid model output", async () => {
+    const { run } = setup(coffeeGemini({ pair: () => "not json at all, includes SECRET text" }));
+    const result = await run();
+    const entry = result.stageErrors.find((error) => error.stage === "pairEvidence");
+    expect(entry).toEqual({ stage: "pairEvidence", code: "invalid_output", message: STAGE_ERROR_MESSAGES.invalid_output });
+    expect(JSON.stringify(result.stageErrors)).not.toContain("SECRET");
+  });
+
+  it("has a message for every code the pipeline can report", () => {
+    for (const code of ["quota_exhausted", "config_missing", "ai_unavailable", "invalid_output", "time_budget", "stage_failed"]) {
+      expect(STAGE_ERROR_MESSAGES[code].length).toBeGreaterThan(10);
+    }
   });
 });

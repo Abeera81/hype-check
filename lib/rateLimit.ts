@@ -43,3 +43,29 @@ export function clientKey(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
 }
+
+export const MAX_CONCURRENT_ANALYSES = 3;
+
+export type ConcurrencyGate = {
+  tryAcquire(): (() => void) | null;
+  active(): number;
+};
+
+export function createConcurrencyGate(max: number = MAX_CONCURRENT_ANALYSES): ConcurrencyGate {
+  let running = 0;
+  return {
+    tryAcquire() {
+      if (running >= max) return null;
+      running += 1;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        running -= 1;
+      };
+    },
+    active() {
+      return running;
+    },
+  };
+}

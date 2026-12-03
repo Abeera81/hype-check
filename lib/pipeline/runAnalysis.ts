@@ -55,7 +55,14 @@ export type AnalysisDeps = {
 };
 
 const FATAL_AI_CODES = new Set(["quota_exhausted", "config_missing"]);
-const MAX_ERROR_MESSAGE_CHARS = 200;
+export const STAGE_ERROR_MESSAGES: Record<string, string> = {
+  quota_exhausted: "The AI quota is used up for now.",
+  config_missing: "The AI service is not configured on this server.",
+  ai_unavailable: "The AI service did not answer in time.",
+  invalid_output: "The AI returned an answer we could not use.",
+  time_budget: "Skipped: the time budget was used up.",
+  stage_failed: "This step failed unexpectedly.",
+};
 
 const EMPTY_PROFILE: ExtendedStudyProfile = {
   design: "not_stated",
@@ -74,12 +81,9 @@ function lastAbstractSentence(sentences: PaperSentence[]): PaperSentence | null 
 }
 
 function describeError(error: unknown): { code: string; message: string } {
-  if (error instanceof GeminiError) {
-    return { code: error.code, message: error.message.slice(0, MAX_ERROR_MESSAGE_CHARS) };
-  }
-  return { code: "stage_failed", message: "The stage failed unexpectedly" };
+  const code = error instanceof GeminiError && error.code in STAGE_ERROR_MESSAGES ? error.code : "stage_failed";
+  return { code, message: STAGE_ERROR_MESSAGES[code] };
 }
-
 
 export async function runAnalysis(
   input: AnalysisInput,
@@ -128,7 +132,7 @@ export async function runAnalysis(
 
   const withinBudget = (stage: StageName): boolean => {
     if (now() - startedAt <= budgetMs) return true;
-    stageErrors.push({ stage, code: "time_budget", message: "Skipped: the time budget was used up" });
+    stageErrors.push({ stage, code: "time_budget", message: STAGE_ERROR_MESSAGES.time_budget });
     emit({ stage, status: "error" });
     return false;
   };

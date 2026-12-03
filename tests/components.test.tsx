@@ -302,3 +302,31 @@ describe("home preview label", () => {
     expect(html).not.toContain("synthetic");
   });
 });
+
+describe("masthead quote guard in the page", () => {
+  it("falls back to the original headline when the only overstated claim has a 0-rated paper sentence", () => {
+    const zero: FullAnalysis = {
+      ...result,
+      claims: result.claims.map((claim) =>
+        claim.label === "exaggerates" ? { ...claim, paperStrength: 0 } : claim,
+      ),
+    };
+    const html = renderToStaticMarkup(<ResultsView result={zero} />);
+    expect(html).toContain("Article · Original headline");
+    expect(html).not.toContain("Article · Claim 01 · Overstates");
+  });
+
+  it("quotes the next qualifying overstated claim when the first has a 0-rated paper sentence", () => {
+    const overstated = result.claims.filter((claim) => claim.label === "exaggerates");
+    const mixed: FullAnalysis = {
+      ...result,
+      claims: result.claims.map((claim) =>
+        claim.id === overstated[0].id ? { ...claim, paperStrength: 0, articleStrength: 3 } : claim,
+      ),
+    };
+    const html = renderToStaticMarkup(<ResultsView result={mixed} />);
+    const quote = html.split('data-testid="masthead-quote"')[1].split("</figure>")[0];
+    expect(quote).toContain(overstated[1].articleSentence.text.slice(0, 30));
+    expect(quote).not.toContain(overstated[0].articleSentence.text);
+  });
+});
