@@ -123,7 +123,7 @@ describe("userinfo and odd URL shapes", () => {
 describe("redirect chains", () => {
   it.each([
     "http://169.254.169.254/latest/meta-data/",
-    "http://127.0.0.1:8080/",
+    "http://127.0.0.1:80/",
     "http://[::1]/",
     "http://2130706433/",
     "http://0x7f.1/",
@@ -210,14 +210,65 @@ describe("error messages", () => {
   });
 });
 
-describe("known gaps (documented, not fixed here)", () => {
-  it("allows public hosts on any port, because only the address is checked", async () => {
+describe("ports", () => {
+  it.each([
+    "https://example.com:8443/",
+    "http://example.com:8080/",
+    "http://example.com:22/",
+    "https://example.com:3000/",
+    "http://example.com:5432/",
+    "http://example.com:0/",
+    "https://example.com:65535/",
+  ])("rejects %s before any request", async (url) => {
+    const fetchImpl = vi.fn();
+    const resolveHost = vi.fn(publicResolver);
+    const code = await codeOf(safeFetch(url, { resolveHost, fetchImpl: fetchImpl as unknown as typeof fetch }));
+    expect(code).toBe("blocked_port");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "http://example.com/",
+    "https://example.com/",
+    "http://example.com:80/",
+    "https://example.com:443/",
+    "http://example.com:443/",
+    "https://example.com:80/",
+  ])("allows %s", async (url) => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(html());
-    const result = await safeFetch("https://example.com:8443/", {
-      resolveHost: publicResolver,
+    const result = await safeFetch(url, { resolveHost: publicResolver, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(result.status).toBe(200);
+  });
+
+  it("rejects a redirect to a non-standard port", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(redirect("https://example.org:8443/admin"));
+    const code = await codeOf(
+      safeFetch("https://example.com/", { resolveHost: publicResolver, fetchImpl: fetchImpl as unknown as typeof fetch }),
+    );
+    expect(code).toBe("blocked_port");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a non-standard port on a private address as well", async () => {
+    const code = await codeOf(
+      safeFetch("http://127.0.0.1:8080/", { fetchImpl: vi.fn() as unknown as typeof fetch }),
+    );
+    expect(code).toBe("blocked_port");
+  });
+});
+
+describe("known limitation (documented, not fixed here)", () => {
+  it("checks the resolved address once per hop, so DNS rebinding between the check and the connection remains possible", async () => {
+    const answers = [["93.184.216.34"], ["127.0.0.1"]];
+    let call = 0;
+    const resolveHost = vi.fn(async () => answers[Math.min(call++, 1)]);
+    const fetchImpl = vi.fn().mockResolvedValueOnce(html());
+    const result = await safeFetch("https://rebind.example.com/", {
+      resolveHost,
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(result.status).toBe(200);
+    expect(resolveHost).toHaveBeenCalledTimes(1);
   });
 
   it("treats public-looking addresses as allowed", () => {

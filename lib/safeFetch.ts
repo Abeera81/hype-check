@@ -5,6 +5,7 @@ export type SafeFetchErrorCode =
   | "invalid_url"
   | "blocked_scheme"
   | "blocked_address"
+  | "blocked_port"
   | "too_many_redirects"
   | "timeout"
   | "too_large"
@@ -159,6 +160,9 @@ function parseHttpUrl(raw: string): URL {
   }
   if (url.username !== "" || url.password !== "") {
     throw new SafeFetchError("invalid_url", "URLs with credentials are not allowed");
+  }
+  if (url.port !== "" && url.port !== "80" && url.port !== "443") {
+    throw new SafeFetchError("blocked_port", "Only ports 80 and 443 are allowed");
   }
   return url;
 }
