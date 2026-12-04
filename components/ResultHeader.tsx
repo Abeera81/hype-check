@@ -1,6 +1,8 @@
 "use client";
 
+import { useId, useState } from "react";
 import type { FullAnalysis } from "@/lib/analysisSchemas";
+import { alternativeCandidates, candidateLabel, candidateRequestId, parseStudyInput } from "@/lib/ui/studyChoice";
 
 function paperHref(paper: FullAnalysis["paper"]): string | null {
   if (paper.doi) return `https://doi.org/${paper.doi}`;
@@ -12,19 +14,13 @@ const SOURCE_NAMES = { europepmc: "Europe PMC", ncbi: "PubMed", openalex: "OpenA
 
 export function ResultHeader({
   result,
-  onPickCandidate,
+  onUseStudy,
 }: {
   result: FullAnalysis;
-  onPickCandidate?: (index: number) => void;
+  onUseStudy?: (paperId: string) => void;
 }) {
   const href = paperHref(result.paper);
   const sourceName = result.source ? SOURCE_NAMES[result.source] : "Pasted by you";
-  const chosenIndex = result.chosenCandidate
-    ? result.candidates.findIndex(
-        (candidate) =>
-          candidate.kind === result.chosenCandidate?.kind && candidate.value === result.chosenCandidate?.value,
-      )
-    : -1;
   return (
     <header className="record space-y-3 p-4 md:p-6">
       <p className="label-mono text-muted">Record · Article</p>
@@ -62,28 +58,87 @@ export function ResultHeader({
             {result.textSource === "pasted" ? "Based on the abstract you pasted" : "Only the abstract was available"}
           </span>
         )}
-        {onPickCandidate && result.candidates.length > 1 ? (
-          <label className="flex items-center gap-2">
-            <span className="font-medium">Wrong study?</span>
-            <select
-              className="border border-ink bg-card px-2 py-1 normal-case tracking-normal"
-              value=""
-              onChange={(event) => {
-                if (event.target.value !== "") onPickCandidate(Number(event.target.value));
-              }}
-            >
-              <option value="">Pick another</option>
-              {result.candidates.map((candidate, index) =>
-                index === chosenIndex ? null : (
-                  <option key={`${candidate.kind}-${candidate.value}`} value={index}>
-                    {candidate.kind.toUpperCase()}: {candidate.value}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-        ) : null}
       </div>
+      {onUseStudy ? <StudyPicker result={result} onUseStudy={onUseStudy} /> : null}
     </header>
+  );
+}
+
+function StudyPicker({ result, onUseStudy }: { result: FullAnalysis; onUseStudy: (paperId: string) => void }) {
+  const baseId = useId();
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const alternatives = alternativeCandidates(result.candidates, result.chosenCandidate);
+
+  const submit = () => {
+    const parsed = parseStudyInput(value);
+    if ("error" in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    setError(null);
+    onUseStudy(parsed.paperId);
+  };
+
+  return (
+    <section aria-label="Wrong study?" data-testid="study-picker" className="no-print space-y-3 border-t border-ink pt-3">
+      <p className="label-mono font-medium">Wrong study?</p>
+      {alternatives.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={`${baseId}-pick`} className="text-sm text-muted">
+            Other studies this article links to
+          </label>
+          <select
+            id={`${baseId}-pick`}
+            className="max-w-full border border-ink bg-card px-2 py-1 normal-case tracking-normal"
+            value=""
+            onChange={(event) => {
+              const picked = alternatives[Number(event.target.value)];
+              if (event.target.value !== "" && picked) onUseStudy(candidateRequestId(picked));
+            }}
+          >
+            <option value="">Pick another</option>
+            {alternatives.map((candidate, index) => (
+              <option key={`${candidate.kind}-${candidate.value}`} value={index}>
+                {candidateLabel(candidate)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <div className="min-w-[14rem] flex-1">
+          <label htmlFor={`${baseId}-different`} className="block text-sm text-muted">
+            Use a different study: a DOI or a link
+          </label>
+          <input
+            id={`${baseId}-different`}
+            type="text"
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setError(null);
+            }}
+            aria-describedby={error ? `${baseId}-error` : undefined}
+            aria-invalid={error ? true : undefined}
+            className="mt-1 w-full border border-ink bg-card px-2 py-2 normal-case tracking-normal"
+          />
+        </div>
+        <button type="submit" className="label-mono border border-ink bg-card px-3 py-2 font-medium">
+          Use this study
+        </button>
+      </form>
+      {error ? (
+        <p id={`${baseId}-error`} role="alert" className="text-red-ink">
+          {error}
+        </p>
+      ) : null}
+    </section>
   );
 }

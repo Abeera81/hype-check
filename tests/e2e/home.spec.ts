@@ -17,6 +17,8 @@ async function mockStream(page: Page, steps: Step[]) {
     window.fetch = (input, init) => {
       const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
       if (!url.includes("/api/analyze")) return original(input, init);
+      const recorded = ((window as unknown as { __bodies?: string[] }).__bodies ??= []);
+      recorded.push(String(init?.body ?? ""));
       const encoder = new TextEncoder();
       const body = new ReadableStream({
         async start(controller) {
@@ -136,6 +138,44 @@ for (const viewport of viewports) {
       );
       await expect(page.getByTestId("claim-card").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Copy summary" })).toBeVisible();
+    });
+
+    test("wrong study: pick another candidate by title or enter a DOI, and the analysis re-runs", async ({ page }) => {
+      const STEFFEN = "10.1073/pnas.1810141115";
+      const RAIN = "10.1073/pnas.1807377115";
+      const withCandidates = {
+        ...example.result,
+        candidates: [
+          { kind: "doi", value: STEFFEN, source: "link", title: "Trajectories of the Earth System in the Anthropocene" },
+          { kind: "doi", value: RAIN, source: "link", title: "Increased rainfall weakens the forest soil methane sink" },
+        ],
+        chosenCandidate: { kind: "doi", value: STEFFEN, source: "link", title: null },
+      };
+      await mockStream(page, [{ event: { type: "result", data: withCandidates }, delay: 10 }]);
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      await page.getByLabel("Link to the news article").fill("https://example.com/story");
+      await page.getByRole("button", { name: "Analyze" }).click();
+      const picker = page.getByTestId("study-picker");
+      await expect(picker).toBeVisible();
+      const option = picker.getByRole("option", { name: /Increased rainfall weakens the forest soil methane sink/ });
+      await expect(option).toHaveCount(1);
+      await expect(picker.getByRole("option", { name: /Trajectories of the Earth System/ })).toHaveCount(0);
+      await page.screenshot({ path: `${SCREENS}/wrong-study-${viewport.name}.png`, fullPage: false });
+
+      await picker.getByRole("combobox").selectOption({ label: await option.innerText() });
+      await expect(page.getByTestId("claim-card").first()).toBeVisible();
+      await picker.getByLabel("Use a different study: a DOI or a link").fill("not a doi, just words");
+      await picker.getByRole("button", { name: "Use this study" }).click();
+      await expect(picker.getByRole("alert")).toHaveText("Enter a DOI or a link to the study.");
+      await picker.getByLabel("Use a different study: a DOI or a link").fill("https://doi.org/10.1000/other");
+      await picker.getByRole("button", { name: "Use this study" }).click();
+      await expect(page.getByTestId("claim-card").first()).toBeVisible();
+
+      const bodies = await page.evaluate(() => (window as unknown as { __bodies: string[] }).__bodies.map((body) => JSON.parse(body)));
+      expect(bodies).toHaveLength(3);
+      expect(bodies[1]).toMatchObject({ articleUrl: "https://example.com/story", paperId: RAIN, stream: true });
+      expect(bodies[2]).toMatchObject({ articleUrl: "https://example.com/story", paperId: "https://doi.org/10.1000/other" });
     });
 
     test("fetch_blocked switches to the paste tab with a friendly message", async ({ page }) => {

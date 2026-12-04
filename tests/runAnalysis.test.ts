@@ -258,3 +258,20 @@ describe("stage error messages", () => {
     }
   });
 });
+
+describe("runAnalysis candidate titles", () => {
+  it("titles the other candidate studies from the free lookup and never calls the AI for it", async () => {
+    const { run, requests } = setup();
+    const result = await run({
+      articleText: `${coffeeArticleBody}
+
+The study is at doi 10.1186/s12916-022-02636-2 and a second paper is 10.1073/pnas.1807377115.`,
+      paperId: COFFEE_DOI,
+    });
+    const other = result.candidates.find((candidate) => candidate.value === "10.1073/pnas.1807377115");
+    expect(other?.title).toBeTruthy();
+    expect(result.chosenCandidate?.title).toBe(result.paper.title);
+    expect(requests.filter((request) => stageOf(request) === "profile")).toHaveLength(1);
+  });
+});
+

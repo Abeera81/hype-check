@@ -1,0 +1,220 @@
+{
+  "slug": "hothouse-earth-guardian",
+  "synthetic": false,
+  "label": "Hothouse Earth, as the Guardian told it",
+  "order": 3,
+  "articleTextPasted": false,
+  "note": null,
+  "result": {
+    "article": {
+      "title": "Domino-effect of climate events could move Earth into a ‘hothouse’ state",
+      "url": "https://www.theguardian.com/environment/2018/aug/06/domino-effect-of-climate-events-could-push-earth-into-a-hothouse-state",
+      "charsRead": 5658,
+      "partialSignals": []
+    },
+    "paper": {
+      "title": "Trajectories of the Earth System in the Anthropocene",
+      "doi": "10.1073/pnas.1810141115",
+      "pmid": "30082409",
+      "openAccess": true,
+      "field": "Environmental Science",
+      "year": 2018
+    },
+    "study": {
+      "design": "simulation_or_model",
+      "population": "organisms_or_systems",
+      "sampleSize": null,
+      "limitations": [],
+      "evidence": [
+        {
+          "text": "We explore the risk that self-reinforcing feedbacks could push the Earth System toward a planetary threshold that, if crossed, could prevent stabilization of the climate at intermediate temperature rises and cause continued warming on a \"Hothouse Earth\" pathway even as human emissions are reduced.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        {
+          "text": "We examine the evidence that such a threshold might exist and where it might be.",
+          "source": "paper",
+          "section": "abstract"
+        }
+      ]
+    },
+    "claims": [
+      {
+        "id": "c1",
+        "articleSentence": {
+          "text": "Domino-effect of climate events could move Earth into a ‘hothouse’ state",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "We explore the risk that self-reinforcing feedbacks could push the Earth System toward a planetary threshold that, if crossed, could prevent stabilization of the climate at intermediate temperature rises and cause continued warming on a \"Hothouse Earth\" pathway even as human emissions are reduced.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "could"
+          ],
+          "paper": [
+            "could",
+            "prevent",
+            "cause",
+            "reduced"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c2",
+        "articleSentence": {
+          "text": "They warn that the hothouse trajectory “would almost certainly flood deltaic environments, increase the risk of damage from coastal storms, and eliminate coral reefs (and all of the benefits that they provide for societies) by the end of this century or earlier.”",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "If the threshold is crossed, the resulting trajectory would likely cause serious disruptions to ecosystems, society, and economies.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "certainly",
+            "increase"
+          ],
+          "paper": [
+            "likely",
+            "cause"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c3",
+        "articleSentence": {
+          "text": "“We note that the Earth has never in its history had a quasi-stable state that is around 2C warmer than the preindustrial and suggest that there is substantial risk that the system, itself, will ‘want’ to continue warming because of all of these other processes – even if we stop emissions,” she said.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "We explore the risk that self-reinforcing feedbacks could push the Earth System toward a planetary threshold that, if crossed, could prevent stabilization of the climate at intermediate temperature rises and cause continued warming on a \"Hothouse Earth\" pathway even as human emissions are reduced.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 1,
+        "paperStrength": 2,
+        "label": "downplays",
+        "highlight": {
+          "article": [
+            "suggest"
+          ],
+          "paper": [
+            "could",
+            "prevent",
+            "cause",
+            "reduced"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c4",
+        "articleSentence": {
+          "text": "A domino-like cascade of melting ice, warming seas, shifting currents and dying forests could tilt the Earth into a “hothouse” state beyond which human efforts to reduce emissions will be increasingly futile, a group of leading climate scientists has warned.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "We explore the risk that self-reinforcing feedbacks could push the Earth System toward a planetary threshold that, if crossed, could prevent stabilization of the climate at intermediate temperature rises and cause continued warming on a \"Hothouse Earth\" pathway even as human emissions are reduced.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 2,
+        "label": "matches",
+        "highlight": {
+          "article": [
+            "could",
+            "reduce"
+          ],
+          "paper": [
+            "could",
+            "prevent",
+            "cause",
+            "reduced"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c5",
+        "articleSentence": {
+          "text": "Another climate scientist – who was not involved in the paper – emphasised the document aimed to raise questions rather than prove a theory.",
+          "source": "article"
+        },
+        "paperSentence": null,
+        "articleStrength": 0,
+        "paperStrength": null,
+        "label": "unpaired",
+        "highlight": {
+          "article": [
+            "prove"
+          ],
+          "paper": []
+        },
+        "isAdvice": false,
+        "context": null
+      }
+    ],
+    "flags": [],
+    "calibratedHeadline": {
+      "text": "Self-reinforcing feedbacks could push the Earth System toward a planetary threshold",
+      "strength": 2,
+      "fallbackUsed": false
+    },
+    "meta": {
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "durationMs": 56515,
+      "droppedQuotes": 0,
+      "timingsMs": {
+        "ingestArticle": 350,
+        "resolvePaper": 30015,
+        "extractClaims": 1416,
+        "profileStudy": 6366,
+        "pairEvidence": 7226,
+        "rateStrength": 11056,
+        "detectDistortions": 1,
+        "calibrate": 1495
+      },
+      "requests": 8
+    },
+    "stageErrors": [],
+    "candidates": [
+      {
+        "kind": "doi",
+        "value": "10.1073/pnas.1810141115",
+        "source": "user"
+      },
+      {
+        "kind": "doi",
+        "value": "10.1073/pnas.1807377115",
+        "source": "link"
+      }
+    ],
+    "chosenCandidate": {
+      "kind": "doi",
+      "value": "10.1073/pnas.1810141115",
+      "source": "user"
+    },
+    "fullTextStatus": "unavailable",
+    "textSource": "abstract",
+    "source": "openalex"
+  }
+}

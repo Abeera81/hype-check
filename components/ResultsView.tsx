@@ -25,11 +25,11 @@ function mastheadQuote(result: FullAnalysis): MastheadQuote | null {
 
 export function ResultsView({
   result,
-  onPickCandidate,
+  onUseStudy,
   actions,
 }: {
   result: FullAnalysis;
-  onPickCandidate?: (index: number) => void;
+  onUseStudy?: (paperId: string) => void;
   actions?: React.ReactNode;
 }) {
   const groups = groupClaims(result.claims);
@@ -39,8 +39,8 @@ export function ResultsView({
   return (
     <>
       <Masthead quote={mastheadQuote(result)} />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 md:px-6">
-        <ResultHeader result={result} onPickCandidate={onPickCandidate} />
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl space-y-8 px-4 py-8 focus:outline-none md:px-6">
+        <ResultHeader result={result} onUseStudy={onUseStudy} />
         <PartialNotice result={result} />
         <ArticleReadNotice result={result} />
         <CounterRow claims={result.claims} />

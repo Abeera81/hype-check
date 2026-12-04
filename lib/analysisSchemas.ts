@@ -82,6 +82,7 @@ export const paperCandidateSchema = z.object({
   kind: z.enum(["doi", "pmid", "pmcid"]),
   value: z.string(),
   source: z.enum(["user", "link", "text"]),
+  title: z.string().nullable().default(null),
 });
 
 export const fullAnalysisSchema = analysisResultSchema.extend({

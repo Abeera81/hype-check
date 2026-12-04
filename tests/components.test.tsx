@@ -394,3 +394,44 @@ describe("partial read notice", () => {
     expect(renderToStaticMarkup(<ResultsView result={pasted} />)).not.toContain("partial-read-notice");
   });
 });
+
+describe("wrong study picker", () => {
+  const withCandidates: FullAnalysis = {
+    ...result,
+    candidates: [
+      { kind: "doi", value: "10.1073/pnas.1810141115", source: "link", title: "Trajectories of the Earth System in the Anthropocene" },
+      { kind: "doi", value: "10.1073/pnas.1807377115", source: "link", title: "Increased rainfall weakens the forest soil methane sink" },
+    ],
+    chosenCandidate: { kind: "doi", value: "10.1073/pnas.1810141115", source: "link", title: null },
+  };
+
+  it("shows other candidates by title and a field for a different study", () => {
+    const html = renderToStaticMarkup(<ResultsView result={withCandidates} onUseStudy={() => undefined} />);
+    expect(html).toContain('data-testid="study-picker"');
+    expect(html).toContain("Increased rainfall weakens the forest soil methane sink (DOI: 10.1073/pnas.1807377115)");
+    expect(html).not.toContain("Trajectories of the Earth System in the Anthropocene (DOI");
+    expect(html).toContain("Use a different study: a DOI or a link");
+  });
+
+  it("is absent on example pages that have no re-run", () => {
+    expect(renderToStaticMarkup(<ResultsView result={withCandidates} />)).not.toContain("study-picker");
+  });
+});
+
+describe("error and not-found pages", () => {
+  it("renders the styled 404 with links back", async () => {
+    const { default: NotFound } = await import("@/app/not-found");
+    const html = renderToStaticMarkup(<NotFound />);
+    expect(html).toContain("That page is not in the archive.");
+    expect(html).toContain('href="/"');
+    expect(html).toContain('id="main"');
+  });
+
+  it("renders the styled error page without showing the error message", async () => {
+    const { default: ErrorPage } = await import("@/app/error");
+    const html = renderToStaticMarkup(<ErrorPage error={new Error("SECRET INTERNAL DETAIL")} reset={() => undefined} />);
+    expect(html).toContain("This page could not be drawn.");
+    expect(html).toContain("Try again");
+    expect(html).not.toContain("SECRET INTERNAL DETAIL");
+  });
+});

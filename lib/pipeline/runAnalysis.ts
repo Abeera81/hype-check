@@ -15,6 +15,7 @@ import {
 import type { Quote, Strength } from "@/lib/schemas";
 import { highlightWords } from "@/lib/text";
 import { findRecommendationSentences, resolveAdvice } from "./advice";
+import { candidateKey, lookupCandidateTitles } from "./candidateTitles";
 import { calibrate, degradedHeadline } from "./calibrate";
 import { buildClaimResult } from "./compare";
 import { detectDistortions, type DistortionClaim } from "./detectDistortions";
@@ -165,6 +166,13 @@ export async function runAnalysis(
       deps.resolve,
     ),
   );
+
+  const chosenKey = paper.chosen ? candidateKey(paper.chosen) : null;
+  const otherCandidates = paper.candidates.filter((candidate) => candidateKey(candidate) !== chosenKey);
+  const titlesPromise: Promise<Map<string, string>> =
+    otherCandidates.length > 0
+      ? lookupCandidateTitles(otherCandidates, { fetchPage: deps.resolve?.fetchPage }).catch(() => new Map<string, string>())
+      : Promise.resolve(new Map<string, string>());
 
   const baseClient: GeminiClient = deps.gemini?.client ?? createGeminiClient(deps.gemini?.env);
   let requests = 0;
@@ -353,9 +361,15 @@ export async function runAnalysis(
     }
   }
 
-  const candidates = paper.candidates.map(({ kind, value, source }) => ({ kind, value, source }));
+  const titles = await titlesPromise;
+  const candidates = paper.candidates.map(({ kind, value, source }) => ({
+    kind,
+    value,
+    source,
+    title: candidateKey({ kind, value }) === chosenKey ? paper.title : (titles.get(candidateKey({ kind, value })) ?? null),
+  }));
   const chosen = paper.chosen
-    ? { kind: paper.chosen.kind, value: paper.chosen.value, source: paper.chosen.source }
+    ? { kind: paper.chosen.kind, value: paper.chosen.value, source: paper.chosen.source, title: paper.title }
     : null;
 
   return {

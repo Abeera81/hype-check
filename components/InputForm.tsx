@@ -50,9 +50,14 @@ export function InputForm({
             tabIndex={form.tab === tab.key ? 0 : -1}
             onClick={() => onChange({ ...form, tab: tab.key })}
             onKeyDown={(event) => {
-              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+              const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              const target =
+                event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + step + tabs.length) % tabs.length;
+              if (step !== 0 || event.key === "Home" || event.key === "End") {
                 event.preventDefault();
-                onChange({ ...form, tab: tabs[(index + 1) % tabs.length].key });
+                const next = tabs[target];
+                onChange({ ...form, tab: next.key });
+                document.getElementById(`${baseId}-tab-${next.key}`)?.focus();
               }
             }}
             className={`label-mono -mb-px border border-b-0 px-3 py-2 font-medium ${

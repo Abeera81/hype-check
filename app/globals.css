@@ -191,6 +191,14 @@ summary {
   }
 }
 
+@layer base {
+  @media print {
+    .claim-slot[hidden] {
+      display: block !important;
+    }
+  }
+}
+
 @media print {
   body {
     background: #fff;
@@ -198,10 +206,6 @@ summary {
 
   .no-print {
     display: none !important;
-  }
-
-  .claim-slot[hidden] {
-    display: block !important;
   }
 
   .deck-card,

@@ -155,6 +155,12 @@ export function Analyzer({
     void analyze({ ...(articleUrl ? { articleUrl } : { articleText }), candidateIndex: index });
   };
 
+  const useStudy = (paperId: string) => {
+    if (!lastRequest) return;
+    const { articleUrl, articleText } = lastRequest;
+    void analyze({ ...(articleUrl ? { articleUrl } : { articleText }), paperId });
+  };
+
   const reset = () => {
     abortRef.current?.abort();
     setPhase("input");
@@ -179,7 +185,7 @@ export function Analyzer({
     return (
       <ResultsView
         result={result}
-        onPickCandidate={pickCandidate}
+        onUseStudy={useStudy}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={copySummary} className="rounded border border-ink px-4 py-2 font-semibold">
@@ -200,7 +206,7 @@ export function Analyzer({
   return (
     <>
       <Masthead />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 md:px-6 md:py-12">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl space-y-8 px-4 py-8 focus:outline-none md:px-6 md:py-12">
         <div className="max-w-3xl space-y-3">
           <p className="label-mono text-ink">Record · New check</p>
           <h1 className="text-5xl leading-[0.95] md:text-7xl">See where the headline outruns the science.</h1>

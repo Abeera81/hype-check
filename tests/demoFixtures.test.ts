@@ -58,6 +58,27 @@ describe("demo fixtures", () => {
     for (const entry of list) expect(entry.label.length).toBeGreaterThan(3);
   });
 
+  it("uses the agreed tab order", () => {
+    expect(listExamples().map((entry) => entry.slug)).toEqual([
+      "social-media-depression",
+      "hothouse-earth",
+      "hothouse-earth-guardian",
+      "coffee",
+    ]);
+  });
+
+  it("states the dated reason the social media article text was pasted", () => {
+    expect(loadExample("social-media-depression")?.note).toBe(
+      "Article text was pasted because the site did not respond to our automated fetch on 4 Dec 2026.",
+    );
+  });
+
+  it("keeps both Hothouse Earth articles on the same paper", () => {
+    expect(loadExample("hothouse-earth")?.result.paper.doi).toBe("10.1073/pnas.1810141115");
+    expect(loadExample("hothouse-earth-guardian")?.result.paper.doi).toBe("10.1073/pnas.1810141115");
+    expect(loadExample("hothouse-earth-guardian")?.result.textSource).toBe("abstract");
+  });
+
   it("records when the article text was pasted", () => {
     for (const slug of slugs) {
       const example = loadExample(slug)!;
