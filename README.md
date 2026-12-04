@@ -68,7 +68,7 @@ Caveats, stated plainly:
 
 ## Run it yourself
 
-You need Node.js (developed on Node 24) and a Gemini API key.
+You need Node.js and a Gemini API key. The install, typecheck, lint, build and unit tests were run from a fresh clone on Node 24.14 (npm 11.9) with no `.env.local`. No other Node version has been tested.
 
 ```
 npm install
@@ -76,7 +76,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Then open http://localhost:3000.
+On Windows PowerShell, use `copy .env.example .env.local` for the second line. Then fill in the values in `.env.local` and open http://localhost:3000.
+
+Without a Gemini key the app still builds and the four built-in examples work. Starting an analysis then returns a "not configured" message.
 
 Environment variables (set them in `.env.local`, and in your host's settings when deploying):
 
@@ -98,6 +100,8 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+The end-to-end tests use Playwright. If it has no browser yet, run `npx playwright install chromium` first.
 
 Unit and end-to-end tests never call the Gemini API. The end-to-end tests build and start the app and use the built-in examples and mocked streams.
 

@@ -4,7 +4,7 @@ Update after major decisions, completed phases, or bugs future agents need to kn
 
 ## Current State
 
-- Current task: Phase 5 complete. Live at https://hype-check-beige.vercel.app. Public-repo readiness check done (report only), README drafted; waiting for the user's go
+- Current task: Phase 5 complete. Live at https://hype-check-beige.vercel.app. Repo is public-ready: MIT LICENSE (Abeera Lodhi, 2026), README, clean-clone test passed on Node 24.14; waiting for the user's go
 - Current phase: 5 of 7 done; next is Phase 6 (full eval write-up, README polish, screenshots, video) and Phase 7 (Devpost submission, deadline Dec 7 2026 5:00 PM EST, submit by 12:00 PM EST)
 - Next step: user decides on public-repo cleanup (LICENSE, author email) and README edits. Do not tune the rubric or prompts for the benchmark; any change to them needs a new, separately approved test run
 - Blocked by: none. Phase 5 live budget (ceiling 58): 46 used (step 1: 7, step 2: 7, step 3: 16, Guardian example: 8, deployed smoke check: 8), 12 remaining
