@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "eval:fetch": "tsx scripts/fetch-benchmark.ts",
     "eval": "tsx --env-file-if-exists=.env.local scripts/run-eval.ts",
-    "eval:results": "tsx scripts/make-results.ts"
+    "eval:results": "tsx scripts/make-results.ts",
+    "smoke": "tsx scripts/smoke-check.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
