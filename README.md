@@ -127,3 +127,8 @@ Without `--skip-analysis` it also runs one real analysis and reports stage timin
 - `fixtures/demo/`: the four built-in examples.
 - `eval/`: benchmark results and the tuning log.
 - `scripts/`: evaluation, fixture and smoke-check scripts.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The benchmark dataset used for evaluation is GPL-3.0 and is not included in this repository; only aggregate results are. Article quotes in the built-in examples are short and are shown for commentary, with a link to the source.
+

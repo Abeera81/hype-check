@@ -209,7 +209,7 @@ describe("highlight words", () => {
   });
 
   it("highlights the benchmark-style example sentences", () => {
-    expect(highlightWords("Use of the urgent referral pathway could be efficacious.")).toEqual(["could", "efficacious"]);
+    expect(highlightWords("Using the new walk-in clinic scheme could be efficacious.")).toEqual(["could", "efficacious"]);
   });
 });
 
