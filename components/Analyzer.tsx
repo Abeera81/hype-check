@@ -56,8 +56,8 @@ export function Analyzer({
   const showError = (code: string, message: string, candidates?: Notice["candidates"]) => {
     setPhase("input");
     if (code === "fetch_blocked") {
-      setForm((current) => ({ ...current, tab: "text" }));
-      setNotice({ message: `${message} We switched you to the paste tab.` });
+      setForm((current) => ({ ...current, tab: "text", paperOpen: true }));
+      setNotice({ message: `${message} We switched you to the paste tab and opened the study field.` });
       return;
     }
     if (code === "no_identifier" || code === "not_found" || code === "no_text") {

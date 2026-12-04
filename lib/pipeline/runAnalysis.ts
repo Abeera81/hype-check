@@ -359,7 +359,12 @@ export async function runAnalysis(
     : null;
 
   return {
-    article: { title: article.title, url: article.url },
+    article: {
+      title: article.title,
+      url: article.url,
+      charsRead: article.url ? article.text.length : null,
+      partialSignals: article.partialSignals,
+    },
     paper: {
       title: paper.title,
       doi: paper.doi,

@@ -2,6 +2,9 @@ import { GeminiError } from "@/lib/gemini";
 import { IngestError } from "@/lib/pipeline/ingestArticle";
 import { ResolvePaperError } from "@/lib/pipeline/resolvePaper";
 
+export const BLOCKED_SITE_MESSAGE =
+  "We could not read that page: the site refused the request or took too long to answer. Open the article in your browser, select the article text, copy it and paste it into the box below. A pasted article has no study link, so also fill in the study field with the paper's DOI or link.";
+
 export type ApiErrorBody = {
   error: {
     code: string;
@@ -23,7 +26,7 @@ export function mapAnalysisError(error: unknown): MappedError {
         status: 422,
         body: body(
           "fetch_blocked",
-          "We could not read that page. Paste the article text instead.",
+          BLOCKED_SITE_MESSAGE,
         ),
       };
     }

@@ -354,15 +354,20 @@ describe("null findings", () => {
     expect(isNullFinding(claim("x", "exaggerates", 3, 0))).toBe(false);
   });
 
-  it("keeps null findings in the normal deck order and lets the masthead use them", () => {
-    const claims = [
-      withPaper(nulls[0]),
-      claim("w", "exaggerates", 2, 0, { paperSentence: { text: "It is uncertain.", source: "paper", section: "results" } }),
-      claim("k", "exaggerates", 2, 1),
-    ];
-    claims[0] = { ...claims[0], id: "nf" };
-    expect(groupClaims(claims).compared.map((entry) => entry.id)).toEqual(["nf", "k", "w"]);
-    expect(topClaim(claims)?.id).toBe("nf");
-    expect(topClaim([claims[1]])).toBeNull();
+  it("orders three tiers: rated 1 or more, then null findings, then weak matches", () => {
+    const nf = { ...withPaper(nulls[0]), id: "nf" };
+    const w = claim("w", "exaggerates", 3, 0, { paperSentence: { text: "It is uncertain.", source: "paper", section: "results" } });
+    const small = claim("k", "exaggerates", 2, 1);
+    const big = claim("b", "exaggerates", 3, 1);
+    const match = claim("m", "matches", 1, 1);
+    expect(groupClaims([w, nf, match, small, big]).compared.map((entry) => entry.id)).toEqual(["b", "k", "m", "nf", "w"]);
+  });
+
+  it("takes the masthead quote only from the first tier", () => {
+    const nf = { ...withPaper(nulls[0]), id: "nf" };
+    const k = claim("k", "exaggerates", 2, 1);
+    expect(topClaim([nf, k])?.id).toBe("k");
+    expect(topClaim([nf])).toBeNull();
+    expect(topClaim([claim("w", "exaggerates", 3, 0)])).toBeNull();
   });
 });

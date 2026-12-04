@@ -208,7 +208,7 @@ describe("archive-record redesign", () => {
   });
 
   it("shows the tagline in the masthead when there is neither a claim nor a title", () => {
-    const bare: FullAnalysis = { ...result, claims: [], article: { title: null, url: null } };
+    const bare: FullAnalysis = { ...result, claims: [], article: { ...result.article, title: null, url: null } };
     expect(renderToStaticMarkup(<ResultsView result={bare} />)).not.toContain('data-testid="masthead-quote"');
   });
 
@@ -376,5 +376,21 @@ describe("real examples: weak-match note and cause marking", () => {
       const html = renderToStaticMarkup(<ResultsView result={load(slug)} />);
       expect(html).not.toContain('>causes</mark>');
     }
+  });
+});
+
+describe("partial read notice", () => {
+  it("warns with the number of characters read and never hides the results", () => {
+    const warned: FullAnalysis = { ...result, article: { ...result.article, charsRead: 1234, partialSignals: ["paywall_text"] } };
+    const html = renderToStaticMarkup(<ResultsView result={warned} />);
+    expect(html).toContain('data-testid="partial-read-notice"');
+    expect(html).toContain("We may have read only part of this article (1,234 characters read).");
+    expect(html).toContain('data-testid="claim-deck"');
+  });
+
+  it("shows nothing without signals or for pasted text", () => {
+    expect(renderToStaticMarkup(<ResultsView result={result} />)).not.toContain("partial-read-notice");
+    const pasted: FullAnalysis = { ...result, article: { ...result.article, charsRead: null, partialSignals: ["very_short"] } };
+    expect(renderToStaticMarkup(<ResultsView result={pasted} />)).not.toContain("partial-read-notice");
   });
 });

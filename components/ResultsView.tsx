@@ -5,7 +5,7 @@ import { CounterRow } from "./CounterRow";
 import { HeadlineCard } from "./HeadlineCard";
 import { Masthead, type MastheadQuote } from "./Masthead";
 import { ResultHeader } from "./ResultHeader";
-import { AdviceSection, Footer, PartialNotice, StudyFlags, UnpairedSection } from "./Sections";
+import { AdviceSection, ArticleReadNotice, Footer, PartialNotice, StudyFlags, UnpairedSection } from "./Sections";
 import { StudyCard } from "./StudyCard";
 
 function mastheadQuote(result: FullAnalysis): MastheadQuote | null {
@@ -42,6 +42,7 @@ export function ResultsView({
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 md:px-6">
         <ResultHeader result={result} onPickCandidate={onPickCandidate} />
         <PartialNotice result={result} />
+        <ArticleReadNotice result={result} />
         <CounterRow claims={result.claims} />
         <p data-testid="summary-line" className="label-mono max-w-4xl normal-case tracking-[0.08em] text-ink">
           {summarizeClaims(result.claims)}

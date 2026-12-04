@@ -1,5 +1,6 @@
 import type { AnalysisClaim, FullAnalysis } from "@/lib/analysisSchemas";
 import { benchmarkLine, BENCHMARK_SUMMARY, SCOPE_NOTE } from "@/lib/benchmarkSummary";
+import { partialReadMessage } from "@/lib/pipeline/partialRead";
 import { STAGE_NAMES } from "@/lib/ui/stages";
 import { claimsForFlag } from "@/lib/ui/claims";
 import { FlagList } from "./FlagList";
@@ -87,6 +88,20 @@ export function PartialNotice({ result }: { result: FullAnalysis }) {
           <li key={error.stage}>{STAGE_NAMES[error.stage]} did not finish, so the results below may be incomplete.</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+export function ArticleReadNotice({ result }: { result: FullAnalysis }) {
+  const { partialSignals, charsRead } = result.article;
+  if (partialSignals.length === 0 || charsRead === null) return null;
+  return (
+    <div role="status" data-testid="partial-read-notice" className="border-2 border-gold bg-card p-3 text-ink">
+      <p className="label-mono font-medium">{partialReadMessage(charsRead)}</p>
+      <p className="mt-1">
+        The page may have a paywall or a cookie wall. If claims are missing below, copy the full article text and paste it
+        instead.
+      </p>
     </div>
   );
 }

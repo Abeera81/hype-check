@@ -88,6 +88,10 @@ export const fullAnalysisSchema = analysisResultSchema.extend({
   claims: z.array(analysisClaimSchema),
   study: extendedStudyProfileSchema,
   flags: z.array(extendedFlagSchema),
+  article: analysisResultSchema.shape.article.extend({
+    charsRead: z.number().nullable().default(null),
+    partialSignals: z.array(z.enum(["paywall_markup", "paywall_text", "consent_wall", "very_short"])).default([]),
+  }),
   paper: analysisResultSchema.shape.paper.extend({
     field: z.string().nullable().default(null),
     year: z.number().nullable().default(null),

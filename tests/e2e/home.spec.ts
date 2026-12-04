@@ -121,6 +121,23 @@ for (const viewport of viewports) {
       await expect(page.getByRole("button", { name: "Copy summary" })).toBeVisible();
     });
 
+    test("a possible paywall only warns and still shows every result", async ({ page }) => {
+      const warned = {
+        ...example.result,
+        article: { ...example.result.article, charsRead: 812, partialSignals: ["paywall_text"] },
+      };
+      await mockStream(page, [{ event: { type: "result", data: warned }, delay: 20 }]);
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      await page.getByLabel("Link to the news article").fill("https://example.com/story");
+      await page.getByRole("button", { name: "Analyze" }).click();
+      await expect(page.getByTestId("partial-read-notice")).toContainText(
+        "We may have read only part of this article (812 characters read).",
+      );
+      await expect(page.getByTestId("claim-card").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Copy summary" })).toBeVisible();
+    });
+
     test("fetch_blocked switches to the paste tab with a friendly message", async ({ page }) => {
       await mockStream(page, [
         { event: stage("ingestArticle", "start") },
@@ -129,7 +146,7 @@ for (const viewport of viewports) {
           event: {
             type: "error",
             code: "fetch_blocked",
-            message: "We could not read that page. Paste the article text instead.",
+            message: "We could not read that page: the site refused the request or took too long to answer. Open the article in your browser, select the article text, copy it and paste it into the box below. A pasted article has no study link, so also fill in the study field with the paper's DOI or link.",
           },
           delay: 20,
         },
@@ -139,6 +156,8 @@ for (const viewport of viewports) {
       await page.getByLabel("Link to the news article").fill("https://blocked.example.com/story");
       await page.getByRole("button", { name: "Analyze" }).click();
       await expect(page.getByTestId("notice")).toContainText("We could not read that page");
+      await expect(page.getByTestId("notice")).toContainText("study field");
+      await expect(page.getByText("A DOI, an arXiv, PubMed or PMC link, or the pasted abstract")).toBeVisible();
       await expect(page.getByRole("tab", { name: "Paste article text" })).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("textbox", { name: "Article text" })).toBeVisible();
     });
@@ -278,7 +297,7 @@ for (const viewport of viewports) {
       await page.screenshot({ path: `${SCREENS}/example-hothouse-${viewport.name}.png`, fullPage: true });
     });
 
-    test("the pasted-text Social media example shows the note, the null-finding quote, the size flag and one weak match last", async ({ page }) => {
+    test("the pasted-text Social media example shows the note, the triples quote, the size flag and one weak match last", async ({ page }) => {
       const apiCalls: string[] = [];
       page.on("request", (request) => {
         if (request.url().includes("/api/")) apiCalls.push(request.url());
@@ -286,10 +305,13 @@ for (const viewport of viewports) {
       await page.goto("/examples/social-media-depression");
       await expect(page.getByTestId("synthetic-banner")).toHaveCount(0);
       await expect(page.getByTestId("example-note")).toContainText("pasted");
-      await expect(page.getByTestId("masthead-quote")).toContainText("no evidence that depression led to more social media use");
+      await expect(page.getByTestId("masthead-quote")).toContainText("triples depression symptoms");
       await expect(page.getByTestId("study-metadata")).toContainText("11,876");
       expect(await page.getByTestId("claim-card").count()).toBe(6);
       expect(await page.getByTestId("weak-match-note").count()).toBe(1);
+      await expect(page.getByTestId("claim-card").first()).toContainText("triples depression symptoms");
+      await expect(page.getByTestId("claim-card").nth(4)).toContainText("no evidence that depression led to more social media use");
+      await expect(page.getByTestId("claim-card").nth(5)).toContainText("Weak match");
       await expect(page.locator('[data-flag~="size_not_found"]')).toHaveCount(1);
       await expect(page.locator('[data-flag~="size_not_found"]')).toContainText("The article says 'triples'");
       await expect(page.getByTestId("weak-match-note").first()).toContainText("Weak match");

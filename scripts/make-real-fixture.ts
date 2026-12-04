@@ -131,7 +131,7 @@ async function main() {
 
   const withArticle: FullAnalysis = {
     ...parsed,
-    article: { title: titleFromFile ?? parsed.article.title, url: args.url },
+    article: { ...parsed.article, title: titleFromFile ?? parsed.article.title, url: args.url },
   };
 
   if (parsed.stageErrors.length > 0 && !args.allowPartial) {

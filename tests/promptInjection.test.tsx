@@ -271,13 +271,13 @@ describe("calibrated headline guard", () => {
 });
 
 describe("rendering model and page text", () => {
-  const base = demoFixture.result as FullAnalysis;
+  const base = fullAnalysisSchema.parse(demoFixture.result);
 
   it("escapes markup that arrives in article, paper and headline text", () => {
     const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
     const hostile: FullAnalysis = {
       ...base,
-      article: { title: evil, url: "https://example.com/a" },
+      article: { ...base.article, title: evil, url: "https://example.com/a" },
       paper: { ...base.paper, title: evil },
       calibratedHeadline: { text: evil, strength: 1, fallbackUsed: false },
       claims: base.claims.map((claim, index) =>
@@ -294,7 +294,7 @@ describe("rendering model and page text", () => {
   });
 
   it("does not turn a javascript: link into an href", () => {
-    const hostile: FullAnalysis = { ...base, article: { title: "t", url: null }, paper: { ...base.paper, doi: null, pmid: null } };
+    const hostile: FullAnalysis = { ...base, article: { ...base.article, title: "t", url: null }, paper: { ...base.paper, doi: null, pmid: null } };
     const html = renderToStaticMarkup(<ResultsView result={hostile} />);
     expect(html).not.toContain("javascript:");
   });

@@ -144,7 +144,9 @@ describe("error mapping", () => {
     const mapped = mapAnalysisError(new IngestError("fetch_blocked", "blocked"));
     expect(mapped.status).toBe(422);
     expect(mapped.body.error.code).toBe("fetch_blocked");
-    expect(mapped.body.error.message).toMatch(/paste the article text/i);
+    expect(mapped.body.error.message).toMatch(/copy it and paste it/i);
+    expect(mapped.body.error.message).toMatch(/study field/i);
+    expect(mapped.body.error.message).toMatch(/refused the request or took too long/i);
   });
 
   it("points to demo examples when the quota is exhausted", () => {

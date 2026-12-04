@@ -1,6 +1,7 @@
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { safeFetch } from "@/lib/safeFetch";
+import { detectPartialRead, type PartialSignal } from "./partialRead";
 import { normalize, splitSentences, type Sentence } from "@/lib/text";
 
 export const MAX_ARTICLE_CHARS = 60000;
@@ -21,6 +22,7 @@ export type IngestedArticle = {
   truncated: boolean;
   sentences: Sentence[];
   links: ArticleLink[];
+  partialSignals: PartialSignal[];
 };
 
 export type IngestErrorCode = "fetch_blocked" | "no_text";
@@ -95,7 +97,7 @@ function extractLinks(document: Document, baseUrl: string | null): ArticleLink[]
   return links;
 }
 
-function fromHtml(html: string, url: string): Omit<IngestedArticle, "sentences" | "truncated"> {
+function fromHtml(html: string, url: string): Omit<IngestedArticle, "sentences" | "truncated" | "partialSignals"> {
   const { document } = parseHTML(html);
   const parsed = new Readability(document as unknown as Document).parse();
   if (!parsed || !parsed.content) {
@@ -131,6 +133,7 @@ export async function ingestArticle(
       truncated,
       sentences: splitSentences(text),
       links: [],
+      partialSignals: [],
     };
   }
 
@@ -150,5 +153,11 @@ export async function ingestArticle(
   }
 
   const { text, truncated } = truncateText(extracted.text);
-  return { ...extracted, text, truncated, sentences: splitSentences(text) };
+  return {
+    ...extracted,
+    text,
+    truncated,
+    sentences: splitSentences(text),
+    partialSignals: detectPartialRead({ html: page.body, text: extracted.text }),
+  };
 }
