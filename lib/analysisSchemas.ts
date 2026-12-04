@@ -31,7 +31,7 @@ export const extendedStudyProfileSchema = studyProfileSchema.extend({
 });
 
 export const extendedFlagSchema = flagSchema.extend({
-  type: z.enum([...flagSchema.shape.type.options, "model_result_as_real_world"]),
+  type: z.enum([...flagSchema.shape.type.options, "model_result_as_real_world", "size_not_found"]),
 });
 
 export const analysisClaimSchema = claimResultSchema.extend({

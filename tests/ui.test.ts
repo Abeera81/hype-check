@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AnalysisClaim } from "@/lib/analysisSchemas";
 import { BENCHMARK_SUMMARY, benchmarkLine } from "@/lib/benchmarkSummary";
-import { countClaims, groupClaims, isWeakMatch, summarizeClaims, topClaim, WEAK_MATCH_NOTE } from "@/lib/ui/claims";
+import { countClaims, groupClaims, isNullFinding, isWeakMatch, summarizeClaims, topClaim, WEAK_MATCH_NOTE } from "@/lib/ui/claims";
 import { mergeFlags } from "@/lib/ui/flags";
 import { highlightSegments } from "@/lib/ui/highlight";
 import { createNdjsonParser } from "@/lib/ui/ndjson";
@@ -313,5 +313,56 @@ describe("weak match ordering", () => {
 
   it("exposes the note text", () => {
     expect(WEAK_MATCH_NOTE).toBe("Weak match: the closest sentence we found in the paper doesn't directly address this claim.");
+  });
+});
+
+describe("null findings", () => {
+  const withPaper = (text: string, paper = 0) =>
+    claim("n", "exaggerates", 3, paper, { paperSentence: { text, source: "paper", section: "results" } });
+
+  const nulls = [
+    "There were no cross-lagged associations between depressive symptoms and later social media use at either interval (eg, year 1 depressive symptoms and year 2 social media use: β, 0.00 [95% CI, –0.007 to 0.01]; P = .65).",
+    "We found no association between coffee and sleep.",
+    "Screen time was not associated with grades.",
+    "There was no evidence of an effect.",
+    "Depression did not predict later social media use.",
+    "Social media use did not increase symptoms.",
+    "The difference was not statistically significant.",
+    "The effect was nonsignificant.",
+  ];
+
+  it("treats a rated-0 sentence with an explicit absence of a link as a null finding", () => {
+    for (const text of nulls) {
+      expect(isNullFinding(withPaper(text))).toBe(true);
+      expect(isWeakMatch(withPaper(text))).toBe(false);
+    }
+  });
+
+  it("keeps rated-0 sentences without a negation as weak matches", () => {
+    const hothouseC5 =
+      "Where such a threshold might be is uncertain, but it could be only decades ahead at a temperature rise of ∼2.0 °C above preindustrial, and thus, it could be within the range of the Paris Accord temperature targets.";
+    const advice = "The findings suggest that clinicians should provide anticipatory guidance regarding social media use for young adolescents and their parents.";
+    for (const text of [hothouseC5, advice, "The cohort included 11 876 children."]) {
+      expect(isNullFinding(withPaper(text))).toBe(false);
+      expect(isWeakMatch(withPaper(text))).toBe(true);
+    }
+  });
+
+  it("is not a null finding unless the paper side was rated 0", () => {
+    expect(isNullFinding(withPaper(nulls[1], 1))).toBe(false);
+    expect(isWeakMatch(withPaper(nulls[1], 1))).toBe(false);
+    expect(isNullFinding(claim("x", "exaggerates", 3, 0))).toBe(false);
+  });
+
+  it("keeps null findings in the normal deck order and lets the masthead use them", () => {
+    const claims = [
+      withPaper(nulls[0]),
+      claim("w", "exaggerates", 2, 0, { paperSentence: { text: "It is uncertain.", source: "paper", section: "results" } }),
+      claim("k", "exaggerates", 2, 1),
+    ];
+    claims[0] = { ...claims[0], id: "nf" };
+    expect(groupClaims(claims).compared.map((entry) => entry.id)).toEqual(["nf", "k", "w"]);
+    expect(topClaim(claims)?.id).toBe("nf");
+    expect(topClaim([claims[1]])).toBeNull();
   });
 });

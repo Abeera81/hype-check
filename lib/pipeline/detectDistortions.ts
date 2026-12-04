@@ -3,6 +3,7 @@ import type { Quote } from "@/lib/schemas";
 import { containsInteger } from "@/lib/text";
 import type { ArticleClaim } from "./extractClaims";
 import type { PaperSentence } from "./resolvePaper";
+import { sizeFlagFor } from "./magnitude";
 import { verifyQuotes, type QuoteSources } from "./verifyQuotes";
 
 export const SMALL_SAMPLE_LIMIT = 100;
@@ -185,6 +186,12 @@ export function detectDistortions(input: DistortionInput): DistortionResult {
         evidence: [sizeQuote],
       });
     }
+  }
+
+  const paperText = paperSentences.map((sentence) => sentence.text).join(" ");
+  for (const { result } of claims) {
+    const sizeFlag = sizeFlagFor(result, paperText);
+    if (sizeFlag) candidates.push(sizeFlag);
   }
 
   let droppedQuotes = 0;

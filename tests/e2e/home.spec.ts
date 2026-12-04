@@ -278,7 +278,7 @@ for (const viewport of viewports) {
       await page.screenshot({ path: `${SCREENS}/example-hothouse-${viewport.name}.png`, fullPage: true });
     });
 
-    test("the pasted-text Social media example shows the note, the triples quote and weak matches last", async ({ page }) => {
+    test("the pasted-text Social media example shows the note, the null-finding quote, the size flag and one weak match last", async ({ page }) => {
       const apiCalls: string[] = [];
       page.on("request", (request) => {
         if (request.url().includes("/api/")) apiCalls.push(request.url());
@@ -286,10 +286,12 @@ for (const viewport of viewports) {
       await page.goto("/examples/social-media-depression");
       await expect(page.getByTestId("synthetic-banner")).toHaveCount(0);
       await expect(page.getByTestId("example-note")).toContainText("pasted");
-      await expect(page.getByTestId("masthead-quote")).toContainText("triples depression symptoms");
+      await expect(page.getByTestId("masthead-quote")).toContainText("no evidence that depression led to more social media use");
       await expect(page.getByTestId("study-metadata")).toContainText("11,876");
       expect(await page.getByTestId("claim-card").count()).toBe(6);
-      expect(await page.getByTestId("weak-match-note").count()).toBe(2);
+      expect(await page.getByTestId("weak-match-note").count()).toBe(1);
+      await expect(page.locator('[data-flag~="size_not_found"]')).toHaveCount(1);
+      await expect(page.locator('[data-flag~="size_not_found"]')).toContainText("The article says 'triples'");
       await expect(page.getByTestId("weak-match-note").first()).toContainText("Weak match");
       expect(apiCalls).toEqual([]);
       await page.screenshot({ path: `${SCREENS}/example-social-media-${viewport.name}.png`, fullPage: true });

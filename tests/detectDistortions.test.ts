@@ -362,3 +362,18 @@ describe("model_result_as_real_world", () => {
     expect(list).not.toContain("causal_from_observational");
   });
 });
+
+describe("size_not_found", () => {
+  it("is added by detectDistortions when the article's size word has no figure in the paper", () => {
+    const c = claim("Coffee triples the chance of living longer.");
+    const { flags } = run(c, result(c, { paperSentence: pairedQuote }));
+    const flag = flags.find((entry) => entry.type === "size_not_found");
+    expect(flag?.explanation).toBe("The article says 'triples'. We couldn't find a matching figure in the paper.");
+    expect(flag?.claimId).toBe(c.id);
+  });
+
+  it("does not change the label and is absent without a size word", () => {
+    const c = claim("Coffee drinkers lived longer.");
+    expect(types(run(c, result(c, { paperSentence: pairedQuote })).flags)).not.toContain("size_not_found");
+  });
+});

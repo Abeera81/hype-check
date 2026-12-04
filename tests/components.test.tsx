@@ -8,6 +8,7 @@ import { LabelPill } from "@/components/LabelPill";
 import { ProgressView } from "@/components/ProgressView";
 import { ResultsView } from "@/components/ResultsView";
 import { ExampleBanner } from "@/components/Sections";
+import { isWeakMatch } from "@/lib/ui/claims";
 import { applyStageEvent, initialStages } from "@/lib/ui/stages";
 
 const example = demoExampleSchema.parse(JSON.parse(readFileSync("fixtures/demo/coffee.json", "utf8")));
@@ -357,7 +358,7 @@ describe("real examples: weak-match note and cause marking", () => {
     for (const slug of ["social-media-depression", "hothouse-earth"]) {
       const data = load(slug);
       const weak = data.claims.filter(
-        (claim) => claim.paperStrength === 0 && ["exaggerates", "matches", "downplays"].includes(claim.label),
+        (claim) => isWeakMatch(claim) && ["exaggerates", "matches", "downplays"].includes(claim.label),
       ).length;
       const html = renderToStaticMarkup(<ResultsView result={data} />);
       expect(html.split('data-testid="weak-match-note"').length - 1).toBe(weak);

@@ -373,6 +373,17 @@
             "section": "abstract"
           }
         ]
+      },
+      {
+        "type": "size_not_found",
+        "claimId": "c1",
+        "explanation": "The article says 'triples'. We couldn't find a matching figure in the paper.",
+        "evidence": [
+          {
+            "text": "Social media use triples depression symptoms for pre-teens: Study",
+            "source": "article"
+          }
+        ]
       }
     ],
     "calibratedHeadline": {

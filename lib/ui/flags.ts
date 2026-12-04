@@ -10,6 +10,7 @@ export const SHORT_FLAG_TITLES: Record<FlagType, string> = {
   advice_not_in_paper: "Advice not in study",
   sample_size_omitted: "Small sample not mentioned",
   model_result_as_real_world: "Model result as fact",
+  size_not_found: "Size not found in paper",
 };
 
 export type MergedFlag = {

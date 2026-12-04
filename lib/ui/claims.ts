@@ -1,3 +1,4 @@
+import { statesNullFinding } from "./nullFinding";
 import type { AnalysisClaim, FullAnalysis } from "@/lib/analysisSchemas";
 
 export type LabelKind = AnalysisClaim["label"];
@@ -15,8 +16,12 @@ export function gapSize(claim: AnalysisClaim): number {
   return claim.articleStrength - claim.paperStrength;
 }
 
+export function isNullFinding(claim: AnalysisClaim): boolean {
+  return claim.paperStrength === 0 && claim.paperSentence !== null && statesNullFinding(claim.paperSentence.text);
+}
+
 export function isWeakMatch(claim: AnalysisClaim): boolean {
-  return claim.paperStrength === 0;
+  return claim.paperStrength === 0 && !isNullFinding(claim);
 }
 
 export const WEAK_MATCH_NOTE =
@@ -84,6 +89,7 @@ export const FLAG_TITLES: Record<FullAnalysis["flags"][number]["type"], string> 
   advice_not_in_paper: "Advice the study doesn't make",
   sample_size_omitted: "Small study, size not mentioned",
   model_result_as_real_world: "Model result presented as observed fact",
+  size_not_found: "Size not found in paper",
 };
 
 export type CounterBox = { key: string; label: string; count: number; tone: LabelKind };
@@ -110,7 +116,7 @@ export function topClaim(claims: AnalysisClaim[]): AnalysisClaim | null {
     (claim) =>
       claim.label === "exaggerates" &&
       claim.paperStrength !== null &&
-      claim.paperStrength >= MIN_QUOTE_PAPER_STRENGTH,
+      (claim.paperStrength >= MIN_QUOTE_PAPER_STRENGTH || isNullFinding(claim)),
   );
   return qualifying ?? null;
 }
