@@ -15,6 +15,13 @@ export function gapSize(claim: AnalysisClaim): number {
   return claim.articleStrength - claim.paperStrength;
 }
 
+export function isWeakMatch(claim: AnalysisClaim): boolean {
+  return claim.paperStrength === 0;
+}
+
+export const WEAK_MATCH_NOTE =
+  "Weak match: the closest sentence we found in the paper doesn't directly address this claim.";
+
 export type GroupedClaims = {
   compared: AnalysisClaim[];
   advice: AnalysisClaim[];
@@ -35,6 +42,7 @@ export function groupClaims(claims: AnalysisClaim[]): GroupedClaims {
     .filter((claim) => claim.label === "exaggerates" || claim.label === "matches" || claim.label === "downplays")
     .sort(
       (a, b) =>
+        Number(isWeakMatch(a)) - Number(isWeakMatch(b)) ||
         LABEL_ORDER[a.label] - LABEL_ORDER[b.label] ||
         gapSize(b) * (a.label === "downplays" ? -1 : 1) - gapSize(a) * (a.label === "downplays" ? -1 : 1) ||
         (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),

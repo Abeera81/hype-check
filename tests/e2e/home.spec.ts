@@ -59,7 +59,7 @@ for (const viewport of viewports) {
       await expect(page.getByTestId("home-preview")).not.toContainText("synthetic");
       await expect(page.getByTestId("home-preview")).not.toContainText("real result card");
       const tabs = page.getByRole("link", { name: /^0[0-9] · / });
-      await expect(tabs.first()).toContainText("Hothouse Earth could soon be unavoidable");
+      await expect(tabs.first()).toContainText("Social media and depression in pre-teens");
       await expect(tabs.last()).toContainText("Coffee and tea and living longer · synthetic");
       await expect(tabs.first()).not.toContainText("synthetic");
       await expect(page.getByTestId("home-preview").getByTestId("claim-card")).toBeVisible();
@@ -160,7 +160,7 @@ for (const viewport of viewports) {
       await expect(page.getByTestId("notice")).toContainText("quota is used up");
       await expect(page.getByTestId("notice").getByRole("link", { name: /open an example/i })).toHaveAttribute(
         "href",
-        "/examples/hothouse-earth",
+        "/examples/social-media-depression",
       );
     });
 
@@ -276,6 +276,23 @@ for (const viewport of viewports) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(apiCalls).toEqual([]);
       await page.screenshot({ path: `${SCREENS}/example-hothouse-${viewport.name}.png`, fullPage: true });
+    });
+
+    test("the pasted-text Social media example shows the note, the triples quote and weak matches last", async ({ page }) => {
+      const apiCalls: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().includes("/api/")) apiCalls.push(request.url());
+      });
+      await page.goto("/examples/social-media-depression");
+      await expect(page.getByTestId("synthetic-banner")).toHaveCount(0);
+      await expect(page.getByTestId("example-note")).toContainText("pasted");
+      await expect(page.getByTestId("masthead-quote")).toContainText("triples depression symptoms");
+      await expect(page.getByTestId("study-metadata")).toContainText("11,876");
+      expect(await page.getByTestId("claim-card").count()).toBe(6);
+      expect(await page.getByTestId("weak-match-note").count()).toBe(2);
+      await expect(page.getByTestId("weak-match-note").first()).toContainText("Weak match");
+      expect(apiCalls).toEqual([]);
+      await page.screenshot({ path: `${SCREENS}/example-social-media-${viewport.name}.png`, fullPage: true });
     });
 
     test("reduced motion starts in the all-claims list", async ({ page }) => {

@@ -1,0 +1,418 @@
+{
+  "slug": "social-media-depression",
+  "synthetic": false,
+  "label": "Social media and depression in pre-teens",
+  "order": 1,
+  "articleTextPasted": true,
+  "note": "The article text was pasted because the site blocks automated fetching.",
+  "result": {
+    "article": {
+      "title": "Social media use triples depression symptoms for pre-teens: Study",
+      "url": "https://www.fox5ny.com/news/adolescent-social-media-depression-study"
+    },
+    "paper": {
+      "title": "Social Media Use and Depressive Symptoms During Early Adolescence.",
+      "doi": "10.1001/jamanetworkopen.2025.11704",
+      "pmid": "40397441",
+      "openAccess": true,
+      "field": "Social Sciences",
+      "year": 2025
+    },
+    "study": {
+      "design": "observational",
+      "population": "humans",
+      "sampleSize": 11876,
+      "limitations": [
+        "Limitations include the observational design of the study, leading to susceptibility to residual and unmeasured confounders despite adjustment for potential confounders, as well as reporting, recall, and social desirability bias."
+      ],
+      "evidence": [
+        {
+          "text": "In this prospective cohort study using data from the Adolescent Brain Cognitive Development Study across 21 study sites from October 2016 to October 2018, children aged 9 to 10 years at baseline were assessed across 4 waves (baseline, year 1, year 2, and year 3), with year-3 follow-up through 2022.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        {
+          "text": "In this cohort study, we conducted analyses of data from baseline to year-3 follow-up of the ABCD Study (5.1 release).",
+          "source": "paper",
+          "section": "methods"
+        },
+        {
+          "text": "At baseline, the sample included 11 876 participants (mean [SD] age, 9.9 [0.6] years), of whom 6196 (52.2%) were male.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        {
+          "text": "A total of 5680 participants (47.8%) were female, 6196 (52.2%) were male, and the mean (SD) age at baseline was 9.9 (0.6) years.",
+          "source": "paper",
+          "section": "results"
+        },
+        {
+          "text": "Sociodemographic characteristics of the analytic sample after excluding participants with missing baseline data for age or sex assigned at birth (N = 11 876) are presented in .",
+          "source": "paper",
+          "section": "results"
+        },
+        {
+          "text": "Limitations include the observational design of the study, leading to susceptibility to residual and unmeasured confounders despite adjustment for potential confounders, as well as reporting, recall, and social desirability bias.",
+          "source": "paper",
+          "section": "limitations"
+        }
+      ]
+    },
+    "claims": [
+      {
+        "id": "c1",
+        "articleSentence": {
+          "text": "Social media use triples depression symptoms for pre-teens: Study",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 3,
+        "paperStrength": 1,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [],
+          "paper": [
+            "associated with"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c2",
+        "articleSentence": {
+          "text": "A study of nearly 12,000 kids found that more social media use in early adolescence predicted higher depressive symptoms one year later.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 3,
+        "paperStrength": 1,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [],
+          "paper": [
+            "associated with"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c3",
+        "articleSentence": {
+          "text": "Researchers found no evidence that depression led to more social media use—only that more use led to more depressive symptoms.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "There were no cross-lagged associations between depressive symptoms and later social media use at either interval (eg, year 1 depressive symptoms and year 2 social media use: β, 0.00 [95% CI, –0.007 to 0.01]; P = .65; year 2 depressive symptoms and year 3 social media use: (β, 0.00 [95% CI, –0.003 to 0.02]; P = .18).",
+          "source": "paper",
+          "section": "results"
+        },
+        "articleStrength": 3,
+        "paperStrength": 0,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "led to"
+          ],
+          "paper": [
+            "associations"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c4",
+        "articleSentence": {
+          "text": "A massive new longitudinal study of nearly 12,000 children found that when kids increased their social media use, depressive symptoms rose significantly the following year—while the reverse wasn’t true.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 3,
+        "paperStrength": 1,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "increased"
+          ],
+          "paper": [
+            "associated with"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c5",
+        "articleSentence": {
+          "text": "Lead author Dr. Jason Nagata and his team concluded that increased social media use was consistently followed by higher depressive symptoms.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 3,
+        "paperStrength": 1,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "increased"
+          ],
+          "paper": [
+            "associated with"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c6",
+        "articleSentence": {
+          "text": "In other words, limiting social media could be a form of mental health prevention during a critical window of development.",
+          "source": "article"
+        },
+        "paperSentence": {
+          "text": "The findings suggest that clinicians should provide anticipatory guidance regarding social media use for young adolescents and their parents.",
+          "source": "paper",
+          "section": "abstract"
+        },
+        "articleStrength": 2,
+        "paperStrength": 0,
+        "label": "exaggerates",
+        "highlight": {
+          "article": [
+            "could"
+          ],
+          "paper": [
+            "suggest"
+          ]
+        },
+        "isAdvice": false,
+        "context": null
+      },
+      {
+        "id": "c7",
+        "articleSentence": {
+          "text": "The authors emphasized that the findings \"suggest that clinicians should provide anticipatory guidance regarding social media use for young adolescents and their parents.\"",
+          "source": "article"
+        },
+        "paperSentence": null,
+        "articleStrength": null,
+        "paperStrength": null,
+        "label": "advice",
+        "highlight": {
+          "article": [
+            "suggest"
+          ],
+          "paper": []
+        },
+        "isAdvice": true,
+        "context": {
+          "text": "The findings suggest that clinicians should provide anticipatory guidance regarding social media use for young adolescents and their parents.",
+          "source": "paper",
+          "section": "abstract"
+        }
+      }
+    ],
+    "flags": [
+      {
+        "type": "causal_from_observational",
+        "claimId": "c1",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "Social media use triples depression symptoms for pre-teens: Study",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "dropped_hedge",
+        "claimId": "c1",
+        "explanation": "The paper words this finding cautiously, and the article states it without any hedge.",
+        "evidence": [
+          {
+            "text": "Social media use triples depression symptoms for pre-teens: Study",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "causal_from_observational",
+        "claimId": "c2",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "A study of nearly 12,000 kids found that more social media use in early adolescence predicted higher depressive symptoms one year later.",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "dropped_hedge",
+        "claimId": "c2",
+        "explanation": "The paper words this finding cautiously, and the article states it without any hedge.",
+        "evidence": [
+          {
+            "text": "A study of nearly 12,000 kids found that more social media use in early adolescence predicted higher depressive symptoms one year later.",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "causal_from_observational",
+        "claimId": "c3",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "Researchers found no evidence that depression led to more social media use—only that more use led to more depressive symptoms.",
+            "source": "article"
+          },
+          {
+            "text": "There were no cross-lagged associations between depressive symptoms and later social media use at either interval (eg, year 1 depressive symptoms and year 2 social media use: β, 0.00 [95% CI, –0.007 to 0.01]; P = .65; year 2 depressive symptoms and year 3 social media use: (β, 0.00 [95% CI, –0.003 to 0.02]; P = .18).",
+            "source": "paper",
+            "section": "results"
+          }
+        ]
+      },
+      {
+        "type": "causal_from_observational",
+        "claimId": "c4",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "A massive new longitudinal study of nearly 12,000 children found that when kids increased their social media use, depressive symptoms rose significantly the following year—while the reverse wasn’t true.",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "dropped_hedge",
+        "claimId": "c4",
+        "explanation": "The paper words this finding cautiously, and the article states it without any hedge.",
+        "evidence": [
+          {
+            "text": "A massive new longitudinal study of nearly 12,000 children found that when kids increased their social media use, depressive symptoms rose significantly the following year—while the reverse wasn’t true.",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "causal_from_observational",
+        "claimId": "c5",
+        "explanation": "The article states a direct cause, but the study was observational, which can show association and cannot establish cause.",
+        "evidence": [
+          {
+            "text": "Lead author Dr. Jason Nagata and his team concluded that increased social media use was consistently followed by higher depressive symptoms.",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      },
+      {
+        "type": "dropped_hedge",
+        "claimId": "c5",
+        "explanation": "The paper words this finding cautiously, and the article states it without any hedge.",
+        "evidence": [
+          {
+            "text": "Lead author Dr. Jason Nagata and his team concluded that increased social media use was consistently followed by higher depressive symptoms.",
+            "source": "article"
+          },
+          {
+            "text": "In this cohort study of 11 876 children and adolescents, reporting higher than person-level mean social media use in years 1 and 2 after baseline was associated with greater depressive symptoms in the subsequent year.",
+            "source": "paper",
+            "section": "abstract"
+          }
+        ]
+      }
+    ],
+    "calibratedHeadline": {
+      "text": "A cohort study evaluated longitudinal associations between social media use and depressive symptoms in children aged 9 to 12 years.",
+      "strength": 0,
+      "fallbackUsed": false
+    },
+    "meta": {
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "durationMs": 41924,
+      "droppedQuotes": 0,
+      "timingsMs": {
+        "ingestArticle": 2,
+        "resolvePaper": 15350,
+        "extractClaims": 1540,
+        "profileStudy": 6146,
+        "pairEvidence": 8765,
+        "rateStrength": 5278,
+        "detectDistortions": 20,
+        "calibrate": 6347
+      },
+      "requests": 9
+    },
+    "stageErrors": [],
+    "candidates": [
+      {
+        "kind": "doi",
+        "value": "10.1001/jamanetworkopen.2025.11704",
+        "source": "user"
+      }
+    ],
+    "chosenCandidate": {
+      "kind": "doi",
+      "value": "10.1001/jamanetworkopen.2025.11704",
+      "source": "user"
+    },
+    "fullTextStatus": "ok",
+    "textSource": "full_text",
+    "source": "europepmc"
+  }
+}

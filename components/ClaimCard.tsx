@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { AnalysisClaim, ExtendedFlag } from "@/lib/analysisSchemas";
-import { gapSize, LABEL_WORDS } from "@/lib/ui/claims";
+import { gapSize, isWeakMatch, LABEL_WORDS, WEAK_MATCH_NOTE } from "@/lib/ui/claims";
 import { FlagList } from "./FlagList";
 import { Highlighted } from "./Highlighted";
 import { HypeGapMeter, type MeterTone } from "./HypeGapMeter";
@@ -111,6 +111,12 @@ export function ClaimCard({
           )}
         </section>
       </div>
+
+      {isWeakMatch(claim) ? (
+        <p data-testid="weak-match-note" className="label-mono mt-4 border-l-4 border-gold pl-3 text-ink">
+          {WEAK_MATCH_NOTE}
+        </p>
+      ) : null}
 
       {hasMeter ? (
         <div className="mt-5">

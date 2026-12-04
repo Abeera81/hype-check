@@ -348,3 +348,32 @@ describe("masthead quote guard in the page", () => {
     expect(quote).not.toContain(overstated[0].articleSentence.text);
   });
 });
+
+describe("real examples: weak-match note and cause marking", () => {
+  const load = (slug: string): FullAnalysis =>
+    demoExampleSchema.parse(JSON.parse(readFileSync(`fixtures/demo/${slug}.json`, "utf8"))).result;
+
+  it("shows the weak-match note once per claim rated 0 on the paper side, and none elsewhere", () => {
+    for (const slug of ["social-media-depression", "hothouse-earth"]) {
+      const data = load(slug);
+      const weak = data.claims.filter(
+        (claim) => claim.paperStrength === 0 && ["exaggerates", "matches", "downplays"].includes(claim.label),
+      ).length;
+      const html = renderToStaticMarkup(<ResultsView result={data} />);
+      expect(html.split('data-testid="weak-match-note"').length - 1).toBe(weak);
+    }
+    expect(renderToStaticMarkup(<ResultsView result={result} />)).not.toContain("weak-match-note");
+  });
+
+  it("marks the verb cause in the hothouse example and nothing else about cause", () => {
+    const html = renderToStaticMarkup(<ResultsView result={load("hothouse-earth")} />);
+    expect(html).toContain('>cause</mark>');
+  });
+
+  it("does not mark noun uses of cause in either real example", () => {
+    for (const slug of ["social-media-depression", "hothouse-earth"]) {
+      const html = renderToStaticMarkup(<ResultsView result={load(slug)} />);
+      expect(html).not.toContain('>causes</mark>');
+    }
+  });
+});

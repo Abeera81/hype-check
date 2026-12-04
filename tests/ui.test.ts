@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AnalysisClaim } from "@/lib/analysisSchemas";
 import { BENCHMARK_SUMMARY, benchmarkLine } from "@/lib/benchmarkSummary";
-import { countClaims, groupClaims, summarizeClaims, topClaim } from "@/lib/ui/claims";
+import { countClaims, groupClaims, isWeakMatch, summarizeClaims, topClaim, WEAK_MATCH_NOTE } from "@/lib/ui/claims";
 import { mergeFlags } from "@/lib/ui/flags";
 import { highlightSegments } from "@/lib/ui/highlight";
 import { createNdjsonParser } from "@/lib/ui/ndjson";
@@ -59,8 +59,8 @@ describe("claim grouping and summary", () => {
     claim("c8", "downplays", 1, 2),
   ];
 
-  it("orders compared claims with the biggest overstatement first, then matches, then understatements", () => {
-    expect(groupClaims(claims).compared.map((entry) => entry.id)).toEqual(["c3", "c2", "c1", "c7", "c8"]);
+  it("orders compared claims with the biggest overstatement first, then matches, then understatements, with paper-rated-0 claims last", () => {
+    expect(groupClaims(claims).compared.map((entry) => entry.id)).toEqual(["c2", "c1", "c7", "c8", "c3"]);
   });
 
   it("separates advice and unpaired claims", () => {
@@ -222,8 +222,17 @@ describe("cause highlighting", () => {
     expect(marked("Heart disease is among the leading causes of death.", ["causes"])).toEqual([]);
     expect(marked("Causes of death were recorded.", ["Causes"])).toEqual([]);
     expect(marked("The cause of the illness is unknown.", ["cause"])).toEqual([]);
-    expect(marked("Researchers studied the main cause.", ["cause"])).toEqual([]);
+    expect(marked("Stroke is the second cause of death worldwide.", ["cause"])).toEqual([]);
+    expect(marked("It is a leading cause of disability.", ["cause"])).toEqual([]);
+    expect(marked("Mortality from heart disease, the top cause of mortality.", ["cause"])).toEqual([]);
     expect(marked("There are two causes.", ["causes"])).toEqual([]);
+  });
+
+  it("marks a singular cause of something that is not an outcome word", () => {
+    expect(marked("Social media is a cause of depression.", ["cause"])).toEqual(["cause"]);
+    expect(marked("Screens are the cause of poor sleep.", ["cause"])).toEqual(["cause"]);
+    expect(marked("Researchers studied the main cause.", ["cause"])).toEqual(["cause"]);
+    expect(marked("Social media use was the cause.", ["cause"])).toEqual(["cause"]);
   });
 
   it("still marks real causal wording", () => {
@@ -271,5 +280,38 @@ describe("masthead quote guard", () => {
     expect(topClaim([claim("c1", "exaggerates", 3, 0), claim("c2", "matches", 1, 1)])).toBeNull();
     expect(topClaim([claim("c1", "exaggerates", 2, null as unknown as number)])).toBeNull();
     expect(topClaim([claim("c1", "downplays", 0, 2), claim("c2", "advice", null, null)])).toBeNull();
+  });
+});
+
+describe("weak match ordering", () => {
+  const claims = [
+    claim("c1", "exaggerates", 3, 0),
+    claim("c2", "matches", 1, 1),
+    claim("c3", "exaggerates", 2, 1),
+    claim("c4", "downplays", 0, 0),
+    claim("c5", "exaggerates", 3, 1),
+  ];
+
+  it("sorts claims whose paper sentence was rated 0 after every other claim", () => {
+    expect(groupClaims(claims).compared.map((entry) => entry.id)).toEqual(["c5", "c3", "c2", "c1", "c4"]);
+  });
+
+  it("keeps the pipeline label on weak matches", () => {
+    const byId = new Map(groupClaims(claims).compared.map((entry) => [entry.id, entry.label]));
+    expect(byId.get("c1")).toBe("exaggerates");
+    expect(byId.get("c4")).toBe("downplays");
+  });
+
+  it("flags only compared claims rated 0 on the paper side", () => {
+    expect(claims.filter(isWeakMatch).map((entry) => entry.id)).toEqual(["c1", "c4"]);
+    expect(isWeakMatch(claim("u", "unpaired", null, null))).toBe(false);
+  });
+
+  it("does not change the counts", () => {
+    expect(countClaims(claims).find((box) => box.key === "exaggerates")?.count).toBe(3);
+  });
+
+  it("exposes the note text", () => {
+    expect(WEAK_MATCH_NOTE).toBe("Weak match: the closest sentence we found in the paper doesn't directly address this claim.");
   });
 });
